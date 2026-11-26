@@ -1,0 +1,300 @@
+/* Gameberry — Dark Hardware & Retro LCD Game Lounge
+   Exact design tokens and component skins from the reference mockup. */
+
+:root {
+  --bg-obsidian: #0E1113;
+  --chassis-black: #161B1F;
+  --chassis-elevated: #1E252B;
+  --well-black: #0A0D0F;
+  --border-hairline: #2A3238;
+  --border-highlight: #3A454D;
+
+  --lcd-green: #9BBC0F;
+  --lcd-bright: #B2D419;
+  --lcd-deep: #6E8809;
+  --lcd-tint: #253308;
+
+  --ink-on-green: #0F1A0A;
+  --text-chalk: #E6ECE8;
+  --text-muted: #8E9AA2;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-obsidian);
+  color: var(--text-chalk);
+  font-family: 'Plus Jakarta Sans', 'Chakra Petch', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+input {
+  user-select: text;
+}
+
+.font-display {
+  font-family: 'Chakra Petch', sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.font-pixel {
+  font-family: 'Silkscreen', monospace;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-tab {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle Anodized Obsidian Micro-Grid & Vignette */
+.chassis-texture {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  /* Keep the hardware grain over the page, but below modals and overlays. */
+  z-index: 20;
+  background-image:
+    radial-gradient(rgba(155, 188, 15, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.012) 50%, transparent 50%);
+  background-size: 6px 6px, 100% 4px;
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.65);
+}
+
+/* Primary Matte Charcoal Hardware Slab */
+.slate-slab {
+  background-color: var(--chassis-black);
+  border: 1.5px solid var(--border-hairline);
+  box-shadow:
+    inset 0 1px 0 var(--border-highlight),
+    4px 4px 0px #050708;
+  border-radius: 14px;
+}
+
+/* Recessed Matte Obsidian Board Well */
+.board-well {
+  background-color: var(--well-black);
+  border: 2px solid var(--border-hairline);
+  box-shadow:
+    inset 3px 3px 8px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(155, 188, 15, 0.06);
+  border-radius: 14px;
+}
+
+/* Primary Tactile Keycap Button */
+.keycap-green {
+  background-color: var(--lcd-green);
+  color: var(--ink-on-green);
+  border: 2px solid var(--ink-on-green);
+  border-radius: 10px;
+  font-weight: 800;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 0 #566B06,
+    4px 5px 0px #050708;
+  transition: transform 0.06s ease, box-shadow 0.06s ease, background-color 0.12s ease;
+  cursor: pointer;
+}
+.keycap-green:hover {
+  background-color: var(--lcd-bright);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 5px 0 #566B06,
+    4px 6px 0px #050708;
+}
+.keycap-green:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #566B06, 1px 2px 0px #050708;
+}
+
+/* Secondary Tactile Keycap Button */
+.keycap-dark {
+  background-color: #22292F;
+  color: var(--text-chalk);
+  border: 2px solid #38434C;
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 0 #080A0C,
+    4px 5px 0px #050708;
+  transition: transform 0.06s ease, box-shadow 0.06s ease, background-color 0.12s ease, border-color 0.12s ease;
+  cursor: pointer;
+}
+.keycap-dark:hover {
+  background-color: #2A333B;
+  border-color: var(--lcd-green);
+  color: var(--lcd-green);
+  transform: translateY(-1px);
+}
+.keycap-dark:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #080A0C;
+}
+
+/* Compact Keypad Keycap */
+.keycap-mini {
+  background-color: #1D2328;
+  color: var(--text-chalk);
+  border: 1.5px solid #343F48;
+  border-radius: 8px;
+  font-weight: 700;
+  box-shadow: 0 3px 0 #080A0C;
+  transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.12s ease, color 0.12s ease;
+  cursor: pointer;
+}
+.keycap-mini:hover {
+  border-color: var(--lcd-green);
+  color: var(--lcd-green);
+  background-color: #242C33;
+}
+.keycap-mini:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #080A0C;
+}
+
+/* LCD Brand Badge */
+.badge-lcd {
+  background-color: var(--lcd-green);
+  border: 2px solid var(--ink-on-green);
+  box-shadow: 3px 3px 0px #5B7306;
+}
+
+/* Stroke Draw Animation for Tic-Tac-Toe Marks */
+@keyframes strokeDraw {
+  to { stroke-dashoffset: 0; }
+}
+.animate-stroke-o {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: strokeDraw 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-stroke-x1 {
+  stroke-dasharray: 45;
+  stroke-dashoffset: 45;
+  animation: strokeDraw 0.14s ease-out forwards;
+}
+.animate-stroke-x2 {
+  stroke-dasharray: 45;
+  stroke-dashoffset: 45;
+  animation: strokeDraw 0.14s ease-out 0.1s forwards;
+}
+
+/* 3D Card Flip Physics */
+.card-3d { perspective: 900px; }
+.card-3d-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.38s cubic-bezier(0.34, 1.35, 0.64, 1);
+  transform-style: preserve-3d;
+}
+.card-3d.is-flipped .card-3d-inner,
+.card-3d.is-matched .card-3d-inner {
+  transform: rotateY(180deg);
+}
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-back { transform: rotateY(180deg); }
+
+/* 2048 Progression */
+.t2048-0    { background: #13171B; color: transparent; border: 1.5px dashed #252D33; }
+.t2048-2    { background: #1E252B; color: #E6ECE8; border: 1.5px solid #354049; box-shadow: 0 3px 0 #07090B; }
+.t2048-4    { background: #262F37; color: #E6ECE8; border: 1.5px solid #414F5A; box-shadow: 0 3px 0 #07090B; }
+.t2048-8    { background: #2F3A43; color: #9BBC0F; border: 1.5px solid #4D5D6A; box-shadow: 0 3px 0 #07090B; }
+.t2048-16   { background: #253308; color: #9BBC0F; border: 1.5px solid #4C660D; box-shadow: 0 3px 0 #07090B; }
+.t2048-32   { background: #364A0A; color: #B2D419; border: 1.5px solid #6E8809; box-shadow: 0 3px 0 #07090B; }
+.t2048-64   { background: #4D660D; color: #E6ECE8; border: 1.5px solid #88A810; box-shadow: 0 3px 0 #07090B; }
+.t2048-128  { background: #6E8809; color: #0F1A0A; border: 2px solid #9BBC0F; box-shadow: 0 3px 0 #07090B; }
+.t2048-256  { background: #85A40D; color: #0F1A0A; border: 2px solid #B2D419; box-shadow: 0 3px 0 #07090B; }
+.t2048-512  { background: #9BBC0F; color: #0F1A0A; border: 2px solid #0F1A0A; box-shadow: 0 4px 0 #566B06; }
+.t2048-1024 { background: #B2D419; color: #0F1A0A; border: 2px solid #0F1A0A; box-shadow: 0 4px 0 #566B06; }
+.t2048-2048 { background: #C6EB26; color: #0F1A0A; border: 2.5px solid #0F1A0A; box-shadow: inset 0 0 0 2px #0F1A0A, 0 4px 0 #566B06; }
+
+@keyframes subtleFadeUp {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.view-enter {
+  animation: subtleFadeUp 0.22s ease-out forwards;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #0A0D0F; }
+::-webkit-scrollbar-thumb { background: #2A3238; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #9BBC0F; }
+
+/* Small shared helpers used by the React shell (kept visually identical). */
+.ledger-input {
+  width: 100%;
+  background-color: #0A0D0F;
+  border: 1px solid #2A3238;
+  border-radius: 12px;
+  padding: 0.625rem 1rem;
+  text-align: center;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #E6ECE8;
+  outline: none;
+}
+.ledger-input:focus { border-color: #9BBC0F; }
+
+.mode-pill {
+  padding: 0.375rem 0.875rem;
+  border-radius: 8px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: #8E9AA2;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+.mode-pill:hover { color: #E6ECE8; }
+.mode-pill.active {
+  background-color: #9BBC0F;
+  color: #0F1A0A;
+  box-shadow: 0 2px 0 #566B06;
+}
+
+.score-pill {
+  background-color: #0A0D0F;
+  border: 1px solid #2A3238;
+  border-radius: 12px;
+  padding: 0.625rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.score-pill.active { border-color: #9BBC0F; }
+
+button:disabled,
+.keycap-green:disabled,
+.keycap-dark:disabled,
+.keycap-mini:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}

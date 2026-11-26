@@ -1,0 +1,221 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Legacy class compatibility — every old className now renders as
+   Gameberry dark hardware. New screens use Tailwind utilities. */
+:root {
+  --bg-main: #0E1113;
+  --bg-gradient: radial-gradient(circle at 50% -10%, #161B1F, #0E1113 55%, #0A0D0F);
+  --bg-card: #161B1F;
+  --bg-card-hover: #1E252B;
+  --border-card: #2A3238;
+  --border-card-hover: #9BBC0F;
+  --color-primary: #9BBC0F;
+  --color-secondary: #6E8809;
+  --warm-orange: #9BBC0F;
+  --warm-orange-light: #253308;
+  --warm-red: #E6ECE8;
+  --warm-red-light: #1E252B;
+  --warm-amber: #B2D419;
+  --warm-amber-light: #253308;
+  --p1-blue: #9BBC0F;
+  --p1-blue-bright: #B2D419;
+  --p1-blue-subtle: #253308;
+  --p1-blue-shadow: #566B06;
+  --p2-red: #E6ECE8;
+  --p2-red-bright: #F5F8F6;
+  --p2-red-subtle: #1E252B;
+  --p2-red-shadow: #8E9AA2;
+  --gold: #B2D419;
+  --gold-bright: #9BBC0F;
+  --gold-shadow: #566B06;
+  --green: #9BBC0F;
+  --green-bright: #B2D419;
+  --text-primary: #E6ECE8;
+  --text-secondary: #8E9AA2;
+  --text-muted: #8E9AA2;
+  --font-display: 'Chakra Petch', sans-serif;
+  --font-ui: 'Plus Jakarta Sans', sans-serif;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --transition: 120ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html { font-size: 16px; -webkit-font-smoothing: antialiased; background-color: #0E1113; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-color: #0E1113;
+  color: #E6ECE8;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+#root { min-height: 100vh; }
+
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+.main {
+  position: relative;
+  /* No stacking context here: page overlays must sit above the texture layer. */
+  z-index: auto;
+  flex: 1;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3.5rem;
+}
+
+.card {
+  background-color: #161B1F;
+  border: 1.5px solid #2A3238;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 #3A454D, 4px 4px 0 #050708;
+  padding: 1.6rem;
+  color: #E6ECE8;
+}
+.card:hover { border-color: #3A454D; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  border: 2px solid #38434C;
+  border-radius: 10px;
+  background-color: #22292F;
+  color: #E6ECE8;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 0 #080A0C, 4px 5px 0 #050708;
+  transition: transform 0.06s ease, box-shadow 0.06s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.btn:hover {
+  background-color: #2A333B;
+  border-color: #9BBC0F;
+  color: #9BBC0F;
+  transform: translateY(-1px);
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #080A0C; }
+.btn:focus-visible { outline: 2px solid #9BBC0F; outline-offset: 2px; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+.btn-primary, .btn-orange, .btn-gold, .btn-blue {
+  background-color: #9BBC0F !important;
+  border-color: #0F1A0A !important;
+  color: #0F1A0A !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 0 #566B06, 4px 5px 0 #050708 !important;
+}
+.btn-gold { background-color: #B2D419 !important; }
+.btn-primary:hover, .btn-orange:hover, .btn-gold:hover, .btn-blue:hover {
+  background-color: #B2D419 !important;
+  color: #0F1A0A !important;
+}
+.btn-red, .btn-danger {
+  background-color: #22292F !important;
+  border-color: #8E9AA2 !important;
+  color: #E6ECE8 !important;
+}
+.btn-red:hover, .btn-danger:hover {
+  border-color: #E6ECE8 !important;
+  color: #E6ECE8 !important;
+  background-color: #2A333B !important;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #2A3238;
+  border-radius: 8px;
+  background-color: #0A0D0F;
+  color: #8E9AA2;
+  font-family: 'Silkscreen', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.badge-blue, .badge-gold {
+  background-color: #253308;
+  border-color: rgba(155,188,15,0.5);
+  color: #9BBC0F;
+}
+.badge-red, .badge-orange {
+  background-color: #1E252B;
+  border-color: #3A454D;
+  color: #E6ECE8;
+}
+.badge-green { background-color: #253308; border-color: #9BBC0F; color: #9BBC0F; }
+
+h1, h2, h3, h4 {
+  margin: 0;
+  font-family: 'Chakra Petch', sans-serif;
+  color: #E6ECE8;
+  text-transform: uppercase;
+}
+h1 { font-size: 2.3rem; font-weight: 700; line-height: 1.1; }
+h2 { font-size: 1.7rem; font-weight: 700; }
+h3 { font-size: 1.25rem; font-weight: 700; }
+h4 { font-size: 1rem; font-weight: 700; }
+p { color: #8E9AA2; }
+
+.grid-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+
+.game-cell-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #2A3238;
+  border-radius: 10px;
+  background-color: #161B1F;
+  color: #E6ECE8;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.game-cell-btn:hover:not(:disabled) { background-color: #1E252B; border-color: #9BBC0F; }
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(155,188,15,0.35); }
+  50% { box-shadow: 0 0 0 10px rgba(155,188,15,0); }
+}
+@keyframes pulseRedGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230,236,232,0.25); }
+  50% { box-shadow: 0 0 0 10px rgba(230,236,232,0); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.anim-pulse-blue { animation: pulseGlow 1.4s infinite; }
+.anim-pulse-red { animation: pulseRedGlow 1.4s infinite; }
+.anim-shake { animation: shake 0.35s ease-in-out; }
+
+@media (max-width: 640px) {
+  .main { padding: 1rem 0.85rem 2.5rem; }
+  h1 { font-size: 1.8rem; }
+  h2 { font-size: 1.5rem; }
+  h3 { font-size: 1.15rem; }
+  .grid-games { grid-template-columns: minmax(0, 1fr); }
+  .slate-slab { border-radius: 12px; }
+  .board-well { border-radius: 12px; }
+  .badge { white-space: normal; overflow-wrap: anywhere; }
+  .score-pill { padding: 0.5rem 0.65rem; gap: 0.5rem; }
+}
+
+@media (max-width: 420px) {
+  .main { padding: 0.75rem 0.55rem 2.25rem; }
+  .slate-slab { box-shadow: inset 0 1px 0 #3A454D, 3px 3px 0 #050708; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.35rem; }
+}
