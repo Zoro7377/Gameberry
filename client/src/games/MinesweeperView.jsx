@@ -1,5 +1,5 @@
 // Gameberry — Minesweeper field with BFS cascade and flag tool.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Icon } from '../components/AppIcon.jsx';
 
 const NUMBER_COLORS = [
@@ -19,9 +19,19 @@ const MineIcon = () => (
   </svg>
 );
 
-export default function MinesweeperView({ state, onAction, disabled = false }) {
+export default function MinesweeperView({ state, onAction, disabled = false, keyboardEnabled = true }) {
   const { rows, cols, grid, phase, flagsCount, mineCount } = state;
   const [clickMode, setClickMode] = useState('reveal');
+
+  useEffect(() => {
+    if (disabled || keyboardEnabled === false) return undefined;
+    function handleKeyDown(e) {
+      if (phase !== 'playing' || (e.key !== 'f' && e.key !== 'F')) return;
+      setClickMode((mode) => (mode === 'flag' ? 'reveal' : 'flag'));
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [disabled, keyboardEnabled, phase]);
 
   const handleCellClick = (r, c) => {
     if (disabled || phase !== 'playing') return;

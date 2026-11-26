@@ -1,4 +1,4 @@
-// client/src/net/AuthContext.jsx — Authentication Context with guest tokens & P1/P2 switcher
+// client/src/net/AuthContext.jsx — Authentication Context with guest tokens
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api, { setToken, getToken } from './api.js';
 
@@ -21,7 +21,6 @@ function normalizeUser(raw) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activePlayer, setActivePlayer] = useState(0); // 0 = Player 1, 1 = Player 2 (for local pass-and-play)
 
   // Initialize or fetch guest/user on mount
   useEffect(() => {
@@ -110,8 +109,6 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
-        activePlayer,
-        setActivePlayer,
       }}
     >
       {children}

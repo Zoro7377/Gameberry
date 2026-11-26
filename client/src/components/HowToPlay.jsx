@@ -25,7 +25,7 @@ export default function HowToPlay({ open, onClose }) {
         <div className="flex items-center justify-between pb-4 mb-5 border-b border-hairline">
           <div>
             <span className="font-pixel text-[10px] font-bold uppercase tracking-widest text-lcd">GAMEBERRY HOUSE MANUAL</span>
-            <h2 className="font-display text-2xl font-bold text-chalk mt-0.5 uppercase">All Five Gameberry Rules</h2>
+            <h2 className="font-display text-2xl font-bold text-chalk mt-0.5 uppercase">All Seven Gameberry Rules</h2>
           </div>
           <button onClick={onClose} className="keycap-mini w-9 h-9 flex items-center justify-center text-sm font-bold" aria-label="Close Manual">
             <Icon name="x" size={16} />

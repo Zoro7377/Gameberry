@@ -1,5 +1,5 @@
 // Gameberry — Tic-Tac-Toe LCD board.
-import React from 'react';
+import React, { useEffect } from 'react';
 
 const XMark = () => (
   <svg viewBox="0 0 64 64" className="w-16 h-16 max-w-full max-h-full pointer-events-none" aria-hidden="true">
@@ -13,8 +13,8 @@ const OMark = () => (
   </svg>
 );
 
-export default function TicTacToeView({ state, onAction, disabled = false }) {
-  const { board, currentPlayer, phase, winLine } = state;
+export default function TicTacToeView({ state, onAction, disabled = false, keyboardEnabled = true, canUndoRedo = true }) {
+  const { board, currentPlayer, phase, winLine, undoStack, redoStack } = state;
   const isP1 = currentPlayer === 0;
 
   const isWinningCell = (r, c) => Boolean(winLine?.some(([wr, wc]) => wr === r && wc === c));
@@ -26,6 +26,17 @@ export default function TicTacToeView({ state, onAction, disabled = false }) {
       }
     : null;
 
+  useEffect(() => {
+    if (disabled || keyboardEnabled === false) return undefined;
+    function handleKeyDown(e) {
+      if (phase !== 'playing' || !/^[1-9]$/.test(e.key)) return;
+      const index = Number(e.key) - 1;
+      onAction({ type: 'move', row: Math.floor(index / 3), col: index % 3 });
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [disabled, keyboardEnabled, phase, onAction]);
+
   return (
     <div className="flex flex-col items-center gap-4 w-full">
       <span className={`badge ${isP1 ? 'badge-blue' : ''}`}>
@@ -33,6 +44,23 @@ export default function TicTacToeView({ state, onAction, disabled = false }) {
           ? isP1 ? 'X · PLAYER 1 TURN' : 'O · PLAYER 2 TURN'
           : phase === 'won' ? 'MATCH DECIDED' : 'DRAW MATCH'}
       </span>
+
+      <div className="flex gap-2">
+        <button
+          onClick={() => onAction({ type: 'undo' })}
+          disabled={disabled || !canUndoRedo || !undoStack?.size}
+          className="keycap-mini px-3 py-1.5 text-xs uppercase"
+        >
+          Undo
+        </button>
+        <button
+          onClick={() => onAction({ type: 'redo' })}
+          disabled={disabled || !canUndoRedo || !redoStack?.size}
+          className="keycap-mini px-3 py-1.5 text-xs uppercase"
+        >
+          Redo
+        </button>
+      </div>
 
       <div className="board-well p-3 sm:p-4 w-full max-w-[380px] aspect-square relative min-h-0 shrink-0 overflow-hidden">
         {strike && (

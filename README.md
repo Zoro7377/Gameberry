@@ -19,7 +19,7 @@ npm run dev
 - **Client:** `http://localhost:5173`
 - **Server:** `http://localhost:3001` (Java Spring Boot 3; automatic in-memory fallback if MongoDB is not running)
 - **Prerequisites:** Node 20+, JDK 17+, Maven wrapper (no system Maven required on Windows)
-- **Run tests:** `npm test` — **71/71 JS tests passing**
+- **Run tests:** `npm test` — **74/74 JS tests passing**
 - **Java DSA tests:** `cd server-java && mvnw.cmd test` — **5/5 passing**
 
 Useful scripts:
@@ -102,7 +102,7 @@ Solo puzzles start directly from the game shelf. The four versus games are confi
 ## Demo Walkthrough (5-Minute Script)
 
 1. **Start muted:** point out that audio starts muted by default for clean presentations.
-2. **Show `client/src/dsa/structures.js`:** walk through `Stack`, `Queue`, `DoublyLinkedList`, `HashMap`, and `PriorityQueue`. Show **71/71** JS tests (`npm test`) and **5/5** Java DSA tests (`mvnw.cmd test` in `server-java/`).
+2. **Show `client/src/dsa/structures.js`:** walk through `Stack`, `Queue`, `DoublyLinkedList`, `HashMap`, and `PriorityQueue`. Show **74/74** JS tests (`npm test`) and **5/5** Java DSA tests (`mvnw.cmd test` in `server-java/`).
 3. **Play Tic-Tac-Toe and open the DSA Inspector:** show X/O marks, the fixed square grid, undo/redo stack behavior, and $O(1)$ guarantees, then click **Try the Logic** to demonstrate the same engine in a sandbox.
 4. **Play Minesweeper:** trigger the BFS queue ripple cascade and point out the safe opening and queue metrics.
 5. **Play Memory Card Flip:** show the HashMap card-state count, Fisher–Yates deck, and LRU bot memory.

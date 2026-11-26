@@ -29,7 +29,7 @@ function spawnTile(grid, rng) {
 
 export function create(seed, options = {}) {
   const rng = createRandom(seed);
-  const targetTile = options.targetTile || 512;
+  const targetTile = options.targetTile || 2048;
   const grid = createEmptyGrid();
 
   // Spawn 2 initial tiles

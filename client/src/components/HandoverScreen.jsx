@@ -1,42 +1,24 @@
-// client/src/components/HandoverScreen.jsx — Pass-and-play screen shield with Bright Theme
+// client/src/components/HandoverScreen.jsx — Pass-and-play shield with dark hardware theme
 import React from 'react';
 import { Icon } from './AppIcon.jsx';
 
 export default function HandoverScreen({ nextPlayerName, onReady }) {
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 850,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'rgba(255, 255, 255, 0.96)',
-        backdropFilter: 'blur(16px)',
-        padding: '2rem',
-        textAlign: 'center',
-      }}
-    >
-      <div style={{ marginBottom: '1rem', color: '#ea580c', filter: 'drop-shadow(0 4px 10px rgba(234, 88, 12, 0.2))' }}>
-        <Icon name="shield" size={64} strokeWidth={1.8} />
+    <div className="fixed inset-0 z-[850] flex items-center justify-center bg-obsidian/95 backdrop-blur-md p-6 text-center">
+      <div className="slate-slab w-full max-w-md p-6 sm:p-8 flex flex-col items-center gap-4">
+        <Icon name="shield" size={56} strokeWidth={1.8} className="text-lcd" />
+        <h2 className="font-display text-3xl font-bold uppercase text-chalk">Pass the Device</h2>
+        <p className="text-sm text-muted leading-relaxed">
+          Hand the device to <strong className="text-lcd">{nextPlayerName || 'Player 2'}</strong>. The seeded minefield stays hidden so both legs are identical.
+        </p>
+        <button
+          onClick={onReady}
+          className="keycap-green inline-flex items-center gap-2 px-6 py-3 text-sm uppercase font-bold"
+        >
+          <span>I Am Ready to Play</span>
+          <Icon name="arrowRight" size={16} />
+        </button>
       </div>
-      <h2 style={{ fontSize: '2.4rem', marginBottom: '0.8rem', color: '#0f172a', fontWeight: 900 }}>
-        Pass the Device
-      </h2>
-      <p style={{ maxWidth: 480, color: 'var(--text-secondary)', marginBottom: '2rem', lineHeight: 1.6, fontSize: '1.05rem' }}>
-        Hand the device over to <strong style={{ color: '#ea580c' }}>{nextPlayerName || 'Player 2'}</strong>.
-        The board remains hidden to prevent peeking at the seeded race layout!
-      </p>
-      <button
-        onClick={onReady}
-        className="btn btn-primary inline-flex items-center gap-2"
-        style={{ padding: '0.85rem 2.4rem', fontSize: '1.1rem', fontWeight: 800 }}
-      >
-        <span>I Am Ready to Play</span>
-        <Icon name="arrowRight" size={18} />
-      </button>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { useSound } from '../audio/SoundContext.jsx';
 import HowToPlay from './HowToPlay.jsx';
 
 export default function Nav() {
-  const { user, activePlayer, setActivePlayer } = useAuth();
+  const { user } = useAuth();
   const { muted, toggleMute } = useSound();
   const location = useLocation();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -61,13 +61,6 @@ export default function Nav() {
 
           {/* Right tactile controls */}
           <div className="w-full sm:w-auto flex items-center justify-center flex-wrap gap-2.5">
-            <button
-              onClick={() => setActivePlayer((p) => (p === 0 ? 1 : 0))}
-              className="keycap-mini px-3 py-2 text-xs uppercase"
-              title="Switch active pass-and-play device player"
-            >
-              {activePlayer === 0 ? 'P1 · X' : 'P2 · O'}
-            </button>
             <Link to="/profile" className="keycap-mini px-3 py-2 text-xs uppercase max-w-[110px] sm:max-w-[150px] truncate" title="Open your player record">
               {user?.username || 'Profile'}
             </Link>

@@ -12,6 +12,7 @@ import { recordGameResult } from '../core/personalBestStorage.js';
 
 import SeriesScore from '../components/SeriesScore.jsx';
 import Countdown321 from '../components/Countdown321.jsx';
+import HandoverScreen from '../components/HandoverScreen.jsx';
 import CrushedStamp from '../components/CrushedStamp.jsx';
 import LoserFlash from '../components/LoserFlash.jsx';
 import DSAInspector from '../components/DSAInspector.jsx';
@@ -54,9 +55,10 @@ export default function Match() {
   const myPlayerIndex = 0;
   const isBotOpponent = Boolean(rawConfig.players?.[1]?.isBot);
   const speedSudokuSize = Number(rawConfig.speedSudokuSize) === 6 ? 6 : 4;
-  const speedSudokuTimeMs = Number(rawConfig.speedSudokuTimeMs) > 0
-    ? Number(rawConfig.speedSudokuTimeMs)
-    : 60000;
+  const [speedSudokuTimeMs, setSpeedSudokuTimeMs] = useState(() => {
+    const configured = Number(rawConfig.speedSudokuTimeMs);
+    return configured > 0 ? configured : speedSudokuSize === 6 ? 120000 : 60000;
+  });
   const matchBotDifficulty = rawConfig.botDifficulty || rawConfig.players?.[1]?.botDifficulty || 'medium';
 
   const config = {
@@ -74,6 +76,7 @@ export default function Match() {
 
   const initialGameId = nextGame(series) || config.games[0] || 'tic-tac-toe';
   const [currentGameId, setCurrentGameId] = useState(initialGameId);
+  const gameMeta = getGame(currentGameId);
 
   // Dynamic Browser Tab Title
   useEffect(() => {
@@ -93,6 +96,13 @@ export default function Match() {
   const [winnerOverlay, setWinnerOverlay] = useState(null); // 'crushed', 'loser', null
   const [autoPlay, setAutoPlay] = useState(Boolean(rawConfig.autoPlay)); // Solo bot demo / ghost runner
   const [speedGridSize, setSpeedGridSize] = useState(speedSudokuSize);
+  // Minesweeper race: bot plays its own board; local 2P runs two seeded legs.
+  const [botBoardState, setBotBoardState] = useState(null);
+  const [botProgress, setBotProgress] = useState(0);
+  const [handoverPending, setHandoverPending] = useState(false);
+  const raceLegRef = useRef(0);
+  const raceLegResultsRef = useRef([]);
+  const raceSeedRef = useRef(null);
 
   // Stopwatch / timer ref
   const stopwatchRef = useRef(createStopwatch());
@@ -132,11 +142,23 @@ export default function Match() {
 
     roundResolvedRef.current = false;
     botMemoryRef.current = { nextMoveAt: 0 };
+    raceSeedRef.current = roundSeed;
+    raceLegRef.current = 0;
+    raceLegResultsRef.current = [];
+    setHandoverPending(false);
+    if (isBotOpponent && game.format === 'race') {
+      const botBoard = game.engine.create(roundSeed);
+      setBotBoardState(botBoard);
+      setBotProgress(game.engine.status(botBoard).progress);
+    } else {
+      setBotBoardState(null);
+      setBotProgress(0);
+    }
     if (!seriesStartRef.current) seriesStartRef.current = Date.now();
 
     setEngineState(initial);
     setRoundPhase('playing');
-  }, [config.seed, series.round, series.drawRetries, series.startingPlayer, speedGridSize, speedSudokuTimeMs]);
+  }, [config.seed, series.round, series.drawRetries, series.startingPlayer, speedGridSize, speedSudokuTimeMs, isBotOpponent]);
 
   // Restart the whole local match / series with a fresh board.
   const resetAndRestartMatch = useCallback(() => {
@@ -144,6 +166,11 @@ export default function Match() {
     roundResolvedRef.current = false;
     botMemoryRef.current = { nextMoveAt: 0 };
     seriesStartRef.current = null;
+    setBotBoardState(null);
+    setBotProgress(0);
+    setHandoverPending(false);
+    raceLegRef.current = 0;
+    raceLegResultsRef.current = [];
     const freshSeries = createSeries(config);
     setSeries(freshSeries);
     const firstGame = nextGame(freshSeries) || config.games?.[0] || 'tic-tac-toe';
@@ -251,6 +278,39 @@ export default function Match() {
       roundWinner = status.winner;
     }
 
+    let playerCleared = roundWinner === 0;
+    let recordTimeMs = elapsedMs;
+
+    // Local 2P race: leg 1 pauses at the handover; leg 2 decides the round.
+    if (!isBotOpponent && !isSolo && game.format === 'race') {
+      const legWon = status.phase === 'won';
+      if (raceLegRef.current === 0) {
+        raceLegResultsRef.current = [{ won: legWon, elapsedMs }];
+        setHandoverPending(true);
+        setRoundPhase('handover');
+        return;
+      }
+      const firstLeg = raceLegResultsRef.current[0] || { won: false, elapsedMs: Infinity };
+      playerCleared = firstLeg.won;
+      recordTimeMs = firstLeg.elapsedMs;
+      if (!firstLeg.won && !legWon) roundWinner = 'draw';
+      else if (firstLeg.won !== legWon) roundWinner = firstLeg.won ? 0 : 1;
+      else roundWinner = firstLeg.elapsedMs <= elapsedMs ? 0 : 1;
+    }
+
+    if (isBotOpponent && game.format === 'race' && status.botLost) {
+      playerCleared = false;
+    }
+
+    // Personal bests are per round, so each game in a series is recorded with its own id.
+    recordGameResult({
+      gameId: currentGameId,
+      gameName: game.name,
+      score: finalState?.score || 0,
+      timeMs: recordTimeMs,
+      won: playerCleared,
+    });
+
     const roundResult = {
       game: currentGameId,
       winner: roundWinner,
@@ -287,13 +347,6 @@ export default function Match() {
       if (soloSolved) playSound('win_nikal');
       else playSound('loss_khatam');
 
-      recordGameResult({
-        gameId: currentGameId,
-        gameName: getGame(currentGameId)?.name,
-        score: finalState?.score || 0,
-        timeMs: elapsedMs,
-        won: soloSolved,
-      });
       saveMatchRecord({
         gameName: getGame(currentGameId)?.name || 'Solo Puzzle',
         gameId: currentGameId,
@@ -312,15 +365,6 @@ export default function Match() {
       });
       return;
     }
-
-    // Record game outcome for personal best streak / time
-    recordGameResult({
-      gameId: currentGameId,
-      gameName: getGame(currentGameId)?.name,
-      score: finalState?.score || 0,
-      timeMs: elapsedMs,
-      won: userWon,
-    });
 
     // Record every 1v1 match (bot, local rival, title) to user's local Match History
     saveMatchRecord({
@@ -418,33 +462,56 @@ export default function Match() {
     const isBotMatch = Boolean(config.players?.[1]?.isBot);
     const shouldDrive = isSolo ? autoPlay : isBotMatch;
     if (!shouldDrive || !game.bot?.getMove) return undefined;
-    if (engineState.phase !== 'playing') return undefined;
-    if (game.format === 'turn-based' && engineState.currentPlayer !== 1) return undefined;
-    if (engineState.lockUntilMismatchResolved) return undefined;
+    // Minesweeper is a simultaneous race: the bot plays a private board so its
+    // reveal/flag actions never mutate the human engine state.
+    const raceBot = isBotMatch && game.format === 'race';
+    const board = raceBot ? botBoardState : engineState;
+    if (!board || board.phase !== 'playing') return undefined;
+    if (!raceBot && game.format === 'turn-based' && board.currentPlayer !== 1) return undefined;
+    if (!raceBot && board.lockUntilMismatchResolved) return undefined;
     if (countdownRef.current?.expired) return undefined;
 
     const wait = Math.max(0, (botMemoryRef.current.nextMoveAt || Date.now()) - Date.now());
     const timer = setTimeout(() => {
       if (roundResolvedRef.current || roundPhase !== 'playing') return;
+      const currentBoard = raceBot ? botBoardState : engineState;
+      if (!currentBoard || currentBoard.phase !== 'playing') return;
       // Memory needs a persistent LRU cache between turns; without it the bot
       // forgets every card it has already seen.
       if (currentGameId === 'memory' && !botMemoryRef.current.memory && game.bot.createBotMemory) {
         botMemoryRef.current.memory = game.bot.createBotMemory(matchBotDifficulty);
       }
 
-      const botMove = game.bot.getMove(engineState, matchBotDifficulty, botMemoryRef.current.memory || null);
+      const botMove = game.bot.getMove(currentBoard, matchBotDifficulty, botMemoryRef.current.memory || null);
       if (!botMove) return;
 
       const defaultDelay = game.format === 'race' ? 700 : 500;
       const delayMs = botMove.delayMs ?? defaultDelay;
       botMemoryRef.current.nextMoveAt = Date.now() + delayMs;
       const { delayMs: _pacing, ...action } = botMove;
-      handleEngineAction(action);
+      if (!raceBot) {
+        handleEngineAction(action);
+        return;
+      }
+
+      const result = engineInstance.apply(currentBoard, action);
+      const nextBoard = (result && result.state) ? result.state : result;
+      if (!nextBoard) return;
+      setBotBoardState({ ...nextBoard });
+      const botStatus = engineInstance.status(nextBoard);
+      if (typeof botStatus?.progress === 'number') setBotProgress(botStatus.progress);
+      if (botStatus?.phase === 'won' || botStatus?.phase === 'lost' || botStatus?.phase === 'dnf') {
+        const won = botStatus.phase === 'won';
+        handleRoundFinishRef.current(
+          { phase: 'won', winner: won ? 1 : 0, botLost: botStatus.phase === 'lost' },
+          engineState
+        );
+      }
     }, wait);
 
     return () => clearTimeout(timer);
   }, [
-    engineState, roundPhase, currentGameId, isSolo, autoPlay, config.players,
+    engineState, botBoardState, roundPhase, currentGameId, isSolo, autoPlay, config.players,
     engineInstance, handleEngineAction, matchBotDifficulty,
   ]);
 
@@ -482,23 +549,41 @@ export default function Match() {
     resetAndRestartMatch();
   };
 
-  // Speed Sudoku supports both board sizes; switching restarts the countdown.
+  // Speed Sudoku supports both board sizes; switching restarts the whole round.
   const handleSpeedSizeChange = (nextSize) => {
     if (nextSize === speedGridSize || currentGameId !== 'speed-sudoku') return;
+    const nextTimeMs = nextSize === 6 ? 120000 : 60000;
     setSpeedGridSize(nextSize);
+    setSpeedSudokuTimeMs(nextTimeMs);
     roundResolvedRef.current = false;
     botMemoryRef.current = { nextMoveAt: 0 };
+    setSeries(createSeries(config));
     const seed = (config.seed || Date.now()) + Date.now();
     const engine = getGame('speed-sudoku').engine;
-    countdownRef.current = createCountdown(speedSudokuTimeMs);
+    countdownRef.current = createCountdown(nextTimeMs);
     setEngineInstance(engine);
-    setEngineState(engine.create(seed, { size: nextSize, timeLimitMs: speedSudokuTimeMs }));
+    setEngineState(engine.create(seed, { size: nextSize, timeLimitMs: nextTimeMs }));
     countdownRef.current.start();
     setRoundPhase('playing');
   };
 
-  // Local pass-and-play lets both players use the same board.
-  const isBoardDisabled = roundPhase !== 'playing';
+  // Local 2P Minesweeper runs both legs on the same seeded board.
+  const handleHandoverReady = () => {
+    const game = getGame(currentGameId);
+    stopwatchRef.current.reset();
+    stopwatchRef.current.start();
+    setEngineState(game.engine.create(raceSeedRef.current));
+    raceLegRef.current = 1;
+    roundResolvedRef.current = false;
+    botMemoryRef.current = { nextMoveAt: 0 };
+    setHandoverPending(false);
+    setRoundPhase('playing');
+  };
+
+  // Bot opponents occupy seat 1, so their turn-based board stays locked for us.
+  const isBoardDisabled =
+    roundPhase !== 'playing' ||
+    (isBotOpponent && gameMeta.format === 'turn-based' && engineState?.currentPlayer === 1);
 
   // Views mapping
   const renderGameView = () => {
@@ -506,19 +591,19 @@ export default function Match() {
 
     switch (currentGameId) {
       case 'tic-tac-toe':
-        return <TicTacToeView state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} />;
+        return <TicTacToeView state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} canUndoRedo={!isBotOpponent} />;
       case 'connect-four':
         return <ConnectFourView state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} />;
       case 'memory':
         return <MemoryView state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} />;
       case 'minesweeper':
-        return <MinesweeperView state={engineState} onAction={handleEngineAction} disabled={roundPhase !== 'playing'} />;
+        return <MinesweeperView state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} />;
       case 'sudoku':
-        return <SudokuView state={engineState} onAction={handleEngineAction} disabled={roundPhase !== 'playing'} />;
+        return <SudokuView state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} />;
       case 'speed-sudoku':
-        return <SpeedSudokuView state={engineState} onAction={handleEngineAction} disabled={roundPhase !== 'playing'} />;
+        return <SpeedSudokuView state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} />;
       case '2048':
-        return <Game2048View state={engineState} onAction={handleEngineAction} disabled={roundPhase !== 'playing'} />;
+        return <Game2048View state={engineState} onAction={handleEngineAction} disabled={isBoardDisabled} />;
       default:
         return <div>Select a game to begin</div>;
     }
@@ -528,8 +613,8 @@ export default function Match() {
   const winnerPlayer = winnerIdx !== null && winnerIdx !== 'draw' ? config.players[winnerIdx] : null;
   const soloFailed =
     isSolo && (engineState?.phase === 'lost' || engineState?.phase === 'dnf');
-  const gameMeta = getGame(currentGameId);
   const tableCopy = TABLE_COPY[currentGameId] || TABLE_COPY['tic-tac-toe'];
+  const isDrawReplay = series.results[series.results.length - 1]?.type === 'draw-replay';
 
   const headline = (() => {
     if (roundPhase === 'series-end') return isSolo ? (soloFailed ? 'Puzzle Failed' : 'Puzzle Completed') : 'Match Complete';
@@ -548,6 +633,13 @@ export default function Match() {
       {/* 3-2-1 Countdown Overlay */}
       {roundPhase === 'countdown' && (
         <Countdown321 onComplete={() => startRound(currentGameId)} />
+      )}
+
+      {handoverPending && (
+        <HandoverScreen
+          nextPlayerName={config.players[1]?.username || 'Player 2'}
+          onReady={handleHandoverReady}
+        />
       )}
 
       {/* Series Victory CRUSHED! Overlay with auto-dismiss and close button */}
@@ -628,6 +720,11 @@ export default function Match() {
                 Player {(engineState?.currentPlayer ?? 0) + 1} to move
               </span>
             )}
+            {isBotOpponent && botBoardState && (
+              <span className="font-pixel text-[10px] font-bold uppercase text-lcd">
+                RoboRival: {botProgress}%
+              </span>
+            )}
           </div>
 
           {/* Recessed Matte-Black Tabletop Board Well */}
@@ -653,8 +750,12 @@ export default function Match() {
           {roundPhase === 'round-end' && (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 rounded-[14px] bg-well/95 backdrop-blur-md p-4 sm:p-6 text-center">
               <div>
-                <span className="font-pixel text-[10px] font-bold uppercase tracking-wider text-lcd">Round {series.round} Complete</span>
-                <h3 className="font-display text-2xl sm:text-3xl font-bold text-chalk uppercase mt-2">Series Score: {series.wins[0]} – {series.wins[1]}</h3>
+                <span className="font-pixel text-[10px] font-bold uppercase tracking-wider text-lcd">
+                  {isDrawReplay ? 'Draw — Replay This Round' : `Round ${series.round} Complete`}
+                </span>
+                <h3 className="font-display text-2xl sm:text-3xl font-bold text-chalk uppercase mt-2">
+                  {isDrawReplay ? 'No Winner — Run It Again' : `Series Score: ${series.wins[0]} – ${series.wins[1]}`}
+                </h3>
               </div>
               <div className="flex gap-3 flex-wrap justify-center">
                 <button
@@ -667,7 +768,7 @@ export default function Match() {
                   }}
                   className="keycap-green inline-flex items-center gap-1.5 px-4 sm:px-6 py-2.5 sm:py-3 text-sm uppercase"
                 >
-                  Next Round <Icon name="arrowRight" size={14} />
+                  {isDrawReplay ? 'Replay Round' : 'Next Round'} <Icon name="arrowRight" size={14} />
                 </button>
                 <button onClick={() => navigate('/lobby')} className="keycap-dark px-4 sm:px-6 py-2.5 sm:py-3 text-sm uppercase">
                   Return to Lobby

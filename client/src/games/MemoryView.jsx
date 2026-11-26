@@ -36,12 +36,7 @@ export default function MemoryView({ state, onAction, disabled = false }) {
     // A click during the mismatch preview resolves it, not a rejected flip.
     if (lockUntilMismatchResolved) {
       clearResolveTimer();
-      const previewCard = cardMap.get(idx);
-      if (previewCard && previewCard.isFlipped && !previewCard.isMatched) {
-        onAction({ type: 'resolveMismatch' });
-      } else {
-        onAction({ type: 'flip', index: idx });
-      }
+      onAction({ type: 'resolveMismatch' });
       return;
     }
     const card = cardMap.get(idx);

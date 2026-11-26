@@ -38,7 +38,7 @@ This document maps the real codebase: what exists, where it lives, how the piece
 | Active backend | Java 17, Spring Boot 3.2.5, Spring Web, Spring Data MongoDB, Spring WebSocket (backend-only socket support) |
 | Legacy/optional backend | Node.js + Express 4 + Socket.IO 4 + Mongoose 8 (backend-only socket support) |
 | Database | MongoDB (local by default), with in-memory fallbacks |
-| Tests | Vitest 2 (71 JS tests), JUnit 5 (5 Java tests) |
+| Tests | Vitest 2 (74 JS tests), JUnit 5 (5 Java tests) |
 
 **High-level architecture**
 
@@ -216,7 +216,7 @@ All bots export `getMove(state, difficulty)` and never mutate React state. `Matc
 ### Shared components (`client/src/components`)
 
 - **`AppIcon.jsx`** — Unified Lucide icon system. Exports the `ICONS` map, `Icon`, `hasIcon`, `iconLabel`, and game/best/memory-face icon helpers (`GAME_ICON`, `BEST_ICON`, `MEMORY_FACE_ICONS`). Registry `icon` strings such as `grid`, `circleDot`, `layers`, `bomb`, `hash`, `grid2`, and `timer` resolve through this wrapper.
-- **`Nav.jsx`** — Sticky, responsive hardware slab: geometric brand mark, Games / My Record / How to Play controls, active pass-and-play player toggle (`P1 · X` / `P2 · O`), profile link, and mute toggle. The `activePlayer` value is available in context, but `Match.jsx` currently uses local player index `0` for the human seat. Depends on `AuthContext`, `SoundContext`, and `HowToPlay`.
+- **`Nav.jsx`** — Sticky, responsive hardware slab: geometric brand mark, Games / My Record / How to Play controls, profile link, and mute toggle. The old pass-and-play `P1 · X` / `P2 · O` toggle was removed; `Match.jsx` uses local player index `0` for the human seat. Depends on `AuthContext`, `SoundContext`, and `HowToPlay`.
 - **`HowToPlay.jsx`** — Responsive “Gameberry House Manual” modal/drawer driven by `content/tableCopy.js`; opened from `Nav`.
 - **`TableArt.jsx`** — Inline SVG game-card art and emblem set; includes a decorative `snake` emblem but there is no Snake game.
 - **`GameCard.jsx`** — Registry game card using `AppIcon` and `TableArt`; solo games navigate to `/play/:id`, versus games navigate to `/lobby` with `selectedGame`/`opponentType` state.
@@ -226,7 +226,7 @@ All bots export `getMove(state, difficulty)` and never mutate React state. `Matc
 - **`CrushedStamp.jsx`** — “CRUSHED!” stamp + confetti overlay with auto-dismiss.
 - **`LoserFlash.jsx`** — Red/grayscale defeat flash; calls `onComplete`.
 - **`Badge.jsx`** — Expandable rivalry-title card with Lucide trophy/skull icons, 7-day countdown, dates, opponent name, and rematch action to the lobby.
-- **`HandoverScreen.jsx`** — Pass-and-play handover screen; currently not imported anywhere.
+- **`HandoverScreen.jsx`** — Dark pass-and-play shield used by `Match.jsx` between the two seeded Minesweeper legs.
 - **`DSAInspector.jsx`** — Collapsible panel showing `engine.inspect(state)` metrics, a hand-written guide per game (`GAME_DSA_GUIDE`), and a **Try the Logic** sandbox tab that reuses the game view with isolated engine state. Keyed by registry ids. Used by `Match`.
 
 ---
@@ -267,10 +267,10 @@ All engines follow `create(seed, options) → state`, `apply(state, action) → 
 - **`memory.js`** — 4×4 or 6×6 deck, Fisher–Yates shuffle, `HashMap` card states and per-player streaks; `flip {index}`, `resolveMismatch`.
 - **`minesweeper.js`** — Seeded board, safe opening via BFS `Queue`; `reveal {row,col}`, `flag {row,col}`; exposes `progress` and `peakBFSQueueSize`.
 - **`sudoku.js`** — 9×9 backtracking generator with uniqueness check, row/column/box `HashMap`s, and conflict set.
-- **`speedSudoku.js`** — 4×4/6×6 generator with `size`/`timeLimitMs`, conflict maps, `move`, and `timeout` (phase `dnf`).
-- **`game2048.js`** — 4×4 grid of tile objects, `move {dir}`, `undo` (max 3 snapshots including RNG state), win at target tile (default 512), loss when no moves.
+- **`speedSudoku.js`** — 4×4/6×6 generator with `size`/`timeLimitMs`, exported `countSolutions` for uniqueness checks, conflict maps, `move`, and `timeout` (phase `dnf`).
+- **`game2048.js`** — 4×4 grid of tile objects, `move {dir}`, `undo` (max 3 snapshots including RNG state), win at target tile (default 2048), loss when no moves.
 - **`registry.js`** — `GAME_REGISTRY` (7 games with `id`, `name`, `category`, `icon`, `format`, `modeType`, `engine`, `bot`) and helpers `getGame`, `getVersusGames`, `getSoloGames`. Single source of truth for available games.
-- **`__tests__/`** — `engines.test.js` (21), `gameplay.test.js` (5), `titleAndHistory.test.js` (4).
+- **`__tests__/`** — `engines.test.js` (21), `gameplay.test.js` (6), `titleAndHistory.test.js` (4).
 
 ---
 
@@ -293,7 +293,7 @@ These are presentational/input components receiving `state`, `onAction`, and `di
 ### Networking (`client/src/net`)
 
 - **`api.js`** — Fetch wrapper. Base URL `import.meta.env.VITE_API_URL || '/api'`; stores JWT in `localStorage` key `ra_token`; attaches `Authorization: Bearer`; parses JSON/text and throws on non-2xx. Exports `setToken`, `getToken`, and `api.get/post/put/delete`. Used by `AuthContext`, `Profile`, and `Match`.
-- **`AuthContext.jsx`** — `AuthProvider`/`useAuth`. On mount: validates stored token via `/auth/me`, otherwise creates/reuses a device token (`ra_guest_device_token`) and calls `/auth/guest`; on total failure creates an offline mock user. Provides `user`, `loading`, `login`, `register`, `logout`, `activePlayer`, and `setActivePlayer`.
+- **`AuthContext.jsx`** — `AuthProvider`/`useAuth`. On mount: validates stored token via `/auth/me`, otherwise creates/reuses a device token (`ra_guest_device_token`) and calls `/auth/guest`; on total failure creates an offline mock user. Provides `user`, `loading`, `login`, `register`, and `logout`.
 
 There is no `socket.js`, no client emitters/listeners, and no `VITE_WS_URL` usage.
 
@@ -303,7 +303,7 @@ There is no `socket.js`, no client emitters/listeners, and no `VITE_WS_URL` usag
 
 - **`Home.jsx`** — Landing page with the featured Tic-Tac-Toe showcase, player ledger (wins/win-rate), a single “All Tables” registry shelf. Uses `GameCard`, `TableArt`, `AppIcon`, and `openTable(..., 'bot'|'local')`.
 - **`Lobby.jsx`** — Configures local/bot matches only: opponent mode (`bot` or `local`), bot difficulty, series format (1/2/3/5), title mode, rival name, and game pool. Bot selection forces `titleMode` false. Shows active rivalries/titles and navigates immediately to `/play` with `{ format, titleMode, games, players }`.
-- **`Match.jsx`** — Gameplay orchestrator: creates the series, seeds rounds, mounts engine + view by `currentGameId`, drives local/bot turns, timers, round/series completion, rematch/reset, overlays, rules panel from `TABLE_COPY`, DSA Inspector, and localStorage records. The local human seat is `myPlayerIndex = 0`; there are no remote moves. For 1v1 matches it also attempts `POST /api/matches` with backward-compatible Java/Node fields; solo runs skip that POST.
+- **`Match.jsx`** — Gameplay orchestrator: creates the series, seeds rounds, mounts engine + view by `currentGameId`, drives local/bot turns, timers, round/series completion, rematch/reset, overlays, rules panel from `TABLE_COPY`, DSA Inspector, and per-round localStorage records. The local human seat is `myPlayerIndex = 0`; there are no remote moves. Bot races advance a private `botBoardState` and show a `RoboRival: X%` badge; local 2P Minesweeper runs two seeded legs via `HandoverScreen` and compares wins, then elapsed time. For 1v1 matches it also attempts `POST /api/matches` with backward-compatible Java/Node fields; solo runs skip that POST.
 - **`Profile.jsx`** — Shows active titles (`Badge`), match history, personal bests, and login/register modal. Guests/no-id users use local storage; registered users use server results and fall back to empty/error state on failure. Includes an emblem picker driven by `content/tableCopy.js` and `TableArt.jsx`.
 
 ---
@@ -358,7 +358,7 @@ The Express backend mirrors the Java API but is not started by `npm run dev`.
 **State management**
 
 - No Redux/Zustand. State is React `useState`/`useRef`.
-- `AuthContext` holds the user and the pass-and-play `activePlayer` switch.
+- `AuthContext` holds the authenticated/mock user; pass-and-play state lives in `Match.jsx`.
 - `SoundContext` holds mute/volume.
 - Persistence is browser-first: `matchHistoryStorage`, `rivalryStorage`, `personalBestStorage`, `api.js` token, sound settings, and auth device token.
 - Series state is created in `Match.jsx` with `createSeries`, advanced with `recordRound`, and stored in React state.
@@ -490,7 +490,7 @@ Tailwind v3 utility classes are used throughout JSX, with dark hardware skins in
 - Seeded boards: engines use `createRandom(seed)` so a seed reproduces the same board.
 - Events: `move`, `win`, `loss`, `draw`, `combo`, `reveal`, `merge`, `flip`, `match`, `mismatch`, `flag`, and `invalid`; `Match.jsx` maps some to sounds.
 - Bots: turn-based/race bots run automatically in bot matches; solo bots run via the opt-in auto-play toggle; `delayMs` controls ghost pacing.
-- Local play: two human players share the device. There are no mirrored boards, opponent progress relays, or server-authoritative race adjudication in the SPA.
+- Local play: two human players share the device; Minesweeper uses two seeded legs with a handover shield. Bot races use a separate bot board and a local progress badge. There are no mirrored human boards or server-authoritative race adjudication in the SPA.
 - Backend-only online capability: server handlers still relay moves and race progress for external clients, but no current UI emits or listens for those events.
 
 **DSA map (actual)**
@@ -590,13 +590,13 @@ To add a game, create the engine, view, optional bot, registry entry, `DSAInspec
 |---|---|---|
 | `client/src/dsa/__tests__/structures.test.js` | 28 | Stack, Queue (peak/compaction), DoublyLinkedList, HashMap (resize), PriorityQueue (min/max/limit/comparator) |
 | `client/src/engines/__tests__/engines.test.js` | 21 | Contract, determinism, and `inspect` for each registered engine (7 × 3) |
-| `client/src/engines/__tests__/gameplay.test.js` | 5 | Tic-Tac-Toe/Connect Four apply + bot moves, Best-of-1 series, Memory auto-resolution |
+| `client/src/engines/__tests__/gameplay.test.js` | 6 | Tic-Tac-Toe/Connect Four apply + bot moves, Best-of-1 series, Memory auto-resolution, Speed Sudoku uniqueness |
 | `client/src/engines/__tests__/titleAndHistory.test.js` | 4 | Bot title rejection, human 7-day title save, match history modes, personal bests |
-| `client/src/core/__tests__/regressions.test.js` | 5 | Series queue immutability/draw replay, starting player, timeout, Memory best key |
-| `client/src/bots/__tests__/bots.test.js` | 8 | 2048 legal/heuristic moves, Memory LRU eviction, Connect Four hard win, Tic-Tac-Toe safety, Sudoku wrong-cell + 6×6 pacing |
+| `client/src/core/__tests__/regressions.test.js` | 6 | Series queue immutability/draw replay, starting player, timeout, Tic-Tac-Toe redo winner, Memory best key |
+| `client/src/bots/__tests__/bots.test.js` | 9 | 2048 legal/heuristic moves + monotonicity, Memory LRU eviction, Connect Four hard win, Tic-Tac-Toe safety, Sudoku wrong-cell + 6×6 pacing |
 | `server-java/src/test/java/com/rivalryarena/dsa/DsaStructuresTest.java` | 5 | Java DoublyLinkedList, MinHeap, HashMap, Stack, Queue |
 
-Total JS tests: **71**. Java tests: **5**. There are no tests for React views/pages, REST controllers/routes, socket handlers, or Mongo-backed paths. `vite.config.js` also searches `server/**/*.test.js`, but no such files exist.
+Total JS tests: **74**. Java tests: **5**. There are no tests for React views/pages, REST controllers/routes, socket handlers, or Mongo-backed paths. `vite.config.js` also searches `server/**/*.test.js`, but no such files exist.
 
 ---
 
@@ -617,7 +617,7 @@ npm run dev            # Vite :5173 + Java Spring Boot :3001
 npm run dev:client     # client only
 npm run dev:java       # Java backend only (Maven wrapper)
 npm run dev:node       # Express backend instead of Java
-npm test               # Vitest (71 tests)
+npm test               # Vitest (74 tests)
 npm run build          # production SPA build -> dist/
 npm run seed           # Node script: seed MongoDB demo data
 npm start              # Node backend production-style start
@@ -737,7 +737,7 @@ Verified from source. Items marked **fixed** were real bugs and are kept as a re
 4. **OPEN — Leaderboards are unused by the client.** Both backends expose endpoints with different POST paths, but no UI calls them.
 5. **OPEN — Vercel deploys only the SPA.** `/api` calls need a separately hosted backend and `VITE_API_URL`. The SPA never requests `/socket.io`, so no WS environment variable is needed.
 6. **OPEN — Engines are not strictly pure.** They return a new top-level object but mutate nested state; the README describes the actual contract.
-7. **OPEN — Some code is unused.** `HandoverScreen.jsx`, `eventBus.js`, and Node `soundboardCooldowns` remain unused; Java `CustomStack`/`CustomQueue` are test-only.
+7. **OPEN — Some code is unused.** `eventBus.js` and Node `soundboardCooldowns` remain unused; Java `CustomStack`/`CustomQueue` are test-only.
 8. **OPEN — No `client/public/` assets**, so `/sounds/*.mp3` always 404s and the oscillator fallback is used by design.
 9. **FIXED — Backend match payload mismatch.** `Match.jsx` posts a superset with Java fields (`winnerId`, `loserId`, `rounds`, `seriesScore`) and Node fields (`winner`, `finalScore`, `games`, `mode`); both services normalize it.
 10. **FIXED — Auth/profile compatibility.** `/auth/me` accepts top-level and `res.user` bodies; Java (`id`/`guest`) and Node (`_id`/`isGuest`) shapes normalize; Profile maps both match shapes and both `id`/`_id`.
@@ -751,7 +751,9 @@ Verified from source. Items marked **fixed** were real bugs and are kept as a re
 18. **FIXED — Bot quality and pacing.** 2048 skips no-op moves, Memory LRU keeps one node per face, Connect Four orders centre-first, Tic-Tac-Toe prefers faster wins/slower losses, and Sudoku corrects wrong user entries; solo/race bots honor `delayMs`.
 19. **FIXED — Speed Sudoku 6×6.** Header toggle, size, and time limit flow through match config, round start, and rematch.
 20. **FIXED — View input gating.** Memory mismatch previews resolve safely and clear timers; Sudoku/Speed Sudoku pads ignore input while disabled.
-21. **FIXED — Stale docs/test counts.** README and this document now report **71 JS tests / 5 Java tests**; old 62-test, socket-client, emoji-UI, and online-room descriptions were removed.
+21. **FIXED — Stale docs/test counts.** README and this document now report **74 JS tests / 5 Java tests**; old 62/71-test, socket-client, emoji-UI, and online-room descriptions were removed.
 22. **FIXED — Backend socket framing (legacy only).** Java acknowledgements, duplicate-frame removal, and rematch event emission were corrected; these remain backend-only capabilities and are not used by the current SPA.
+23. **FIXED — Race and replay orchestration.** Bot races advance a private board with a `RoboRival: X%` badge, local 2P Minesweeper runs two seeded legs via `HandoverScreen`, draw rounds show replay copy, and personal bests are recorded once per round.
+24. **FIXED — Input and help accuracy.** Keyboard shortcuts/Undo/Redo and board gating were corrected, phantom rules/shortcuts removed, DSA Inspector guides/copy updated, and the Nav/AuthContext player toggle removed.
 
 When fixing any of the above, update the relevant section here and re-run `npm test`, `npm run build`, and `mvnw.cmd test` in `server-java/`.

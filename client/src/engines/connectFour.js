@@ -128,8 +128,8 @@ export function status(state) {
 export function inspect(state) {
   return {
     columnSizes: state.columns.map(c => c.size),
-    grid: state.grid.map(row => [...row]),
-    hoverColumn: state.hoverColumn,
+    moveCount: state.moveCount,
+    phase: state.phase,
     winCells: state.winCells,
   };
 }

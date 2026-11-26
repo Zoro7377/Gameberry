@@ -112,7 +112,7 @@ export function getMove(state, difficulty = 'medium', botMemory = null) {
     }
   }
 
-  if (candidates.length === 0) return { type: 'flip', index: 0 };
+  if (candidates.length === 0) return null;
   const chosen = candidates[Math.floor(Math.random() * candidates.length)];
   return { type: 'flip', index: chosen };
 }

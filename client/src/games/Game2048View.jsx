@@ -12,7 +12,13 @@ export default function Game2048View({ state, onAction, disabled = false, keyboa
   useEffect(() => {
     if (!keyboardEnabled) return undefined;
     function handleKeyDown(e) {
-      if (disabled || phase !== 'playing') return;
+      if (disabled) return;
+      if (e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        onAction({ type: 'undo' });
+        return;
+      }
+      if (phase !== 'playing') return;
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         onAction({ type: 'move', dir: 'up' });
@@ -57,6 +63,13 @@ export default function Game2048View({ state, onAction, disabled = false, keyboa
     >
       <div className="flex items-center gap-3">
         <span className="badge badge-gold font-mono-tab text-base px-4">LCD SCORE · {score}</span>
+        <button
+          onClick={() => onAction({ type: 'undo' })}
+          disabled={disabled || !state.undoStack?.size}
+          className="keycap-mini px-3 py-1.5 text-xs uppercase"
+        >
+          Undo
+        </button>
       </div>
 
       <div className="board-well p-3 sm:p-4 w-full max-w-[420px] aspect-square">

@@ -10,6 +10,7 @@ export default function SudokuView({ state, onAction, disabled = false, keyboard
     function handleKeyDown(e) {
       if (disabled || phase !== 'playing') return;
       const [r, c] = selected;
+      if (e.key.startsWith('Arrow')) e.preventDefault();
       if (e.key >= '1' && e.key <= '9') {
         onAction({ type: 'move', row: r, col: c, val: Number(e.key) });
       } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {

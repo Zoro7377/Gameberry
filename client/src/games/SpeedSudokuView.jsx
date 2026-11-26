@@ -9,10 +9,15 @@ export default function SpeedSudokuView({ state, onAction, disabled = false, key
   const boxCols = size === 4 ? 2 : 3;
 
   useEffect(() => {
+    setSelected(([r, c]) => [Math.min(r, size - 1), Math.min(c, size - 1)]);
+  }, [size]);
+
+  useEffect(() => {
     if (!keyboardEnabled) return undefined;
     function handleKeyDown(e) {
       if (disabled || phase !== 'playing') return;
       const [r, c] = selected;
+      if (e.key.startsWith('Arrow')) e.preventDefault();
       const num = Number(e.key);
       if (num >= 1 && num <= size) {
         onAction({ type: 'move', row: r, col: c, val: num });

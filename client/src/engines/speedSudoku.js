@@ -12,9 +12,10 @@ function getBox(r, c, size) {
   }
 }
 
-function solveSmall(grid, size, rng) {
+function solveSmall(grid, size, rng, limitSolutions = 1) {
   const boxRows = 2;
   const boxCols = size === 4 ? 2 : 3;
+  let solutions = 0;
 
   function isValid(r, c, val) {
     for (let i = 0; i < size; i++) {
@@ -31,7 +32,11 @@ function solveSmall(grid, size, rng) {
   }
 
   function backtrack(index) {
-    if (index === size * size) return true;
+    if (solutions >= limitSolutions) return true;
+    if (index === size * size) {
+      solutions++;
+      return solutions >= limitSolutions;
+    }
     const r = Math.floor(index / size);
     const c = index % size;
     if (grid[r][c] !== 0) return backtrack(index + 1);
@@ -49,6 +54,12 @@ function solveSmall(grid, size, rng) {
   }
 
   backtrack(0);
+  return solutions;
+}
+
+// Stops after two solutions so callers can assert uniqueness cheaply.
+export function countSolutions(puzzle, size, limitSolutions = 2) {
+  return solveSmall(puzzle.map((row) => [...row]), size, null, limitSolutions);
 }
 
 export function create(seed, options = {}) {
@@ -69,10 +80,13 @@ export function create(seed, options = {}) {
   }
   const shuffled = shuffle(coords, rng);
 
-  let removed = size * size - cluesLeft;
-  for (let i = 0; i < removed; i++) {
-    const [r, c] = shuffled[i];
+  let currentClues = size * size;
+  for (const [r, c] of shuffled) {
+    if (currentClues <= cluesLeft) break;
+    const temp = initial[r][c];
     initial[r][c] = 0;
+    if (solveSmall(initial.map((row) => [...row]), size, null, 2) === 1) currentClues--;
+    else initial[r][c] = temp;
   }
 
   const userBoard = initial.map(row => [...row]);
@@ -108,7 +122,7 @@ export function create(seed, options = {}) {
     boxHash,
     conflicts: new Set(),
     phase: 'playing', // 'playing', 'won', 'dnf'
-    filledCount: cluesLeft,
+    filledCount: currentClues,
     totalCells: size * size,
     winner: null,
     rng,

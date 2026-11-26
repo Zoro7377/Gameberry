@@ -38,6 +38,13 @@ describe('2048 bot', () => {
     }
     expect(moves.size).toBeGreaterThan(1);
   });
+
+  it('scores monotonic columns as zero even when rows zig-zag', () => {
+    const monotonicColumns = [[8, 2, 4], [1, 4, 2]];
+    const nonMonotonic = [[8, 2, 4], [1, 4, 2], [4, 1, 8]];
+    expect(game2048Bot.monotonicity(monotonicColumns)).toBe(0);
+    expect(game2048Bot.monotonicity(nonMonotonic)).toBeGreaterThan(0);
+  });
 });
 
 describe('Memory bot LRU cache', () => {

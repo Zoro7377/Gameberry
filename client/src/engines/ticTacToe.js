@@ -92,7 +92,6 @@ export function apply(state, action) {
     const move = state.redoStack.pop(); // DSA: Stack pop retrieves the last undone move.
     state.undoStack.push(move);         // DSA: Stack push re-records the move in history.
     state.board[move.row][move.col] = move.player;
-    state.currentPlayer = 1 - move.player;
     state.moveCount += 1;
     // Re-check game state after redo
     const result = checkWinner(state.board);
@@ -104,6 +103,8 @@ export function apply(state, action) {
     } else if (isFull(state.board)) {
       state.phase = 'draw';
       events.push({ type: 'draw' });
+    } else {
+      state.currentPlayer = 1 - move.player;
     }
     return { ...state, events };
   }

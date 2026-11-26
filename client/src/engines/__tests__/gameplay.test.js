@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GAME_REGISTRY } from '../registry.js';
+import { countSolutions } from '../speedSudoku.js';
 import { createSeries, recordRound, seriesWinner } from '../../core/series.js';
 
 describe('Engine apply & Bot Move Contract Verification', () => {
@@ -118,5 +119,14 @@ describe('Engine apply & Bot Move Contract Verification', () => {
     expect(lab.board[0][0]).toBe(0);
     expect(live.board[0][0]).toBe(initialCell);
     expect(live.moveCount).toBe(0);
+  });
+
+  it('generates 4x4 and 6x6 Speed Sudoku puzzles with one solution', () => {
+    const speed = GAME_REGISTRY.find(g => g.id === 'speed-sudoku');
+    for (const size of [4, 6]) {
+      const state = speed.engine.create(size === 4 ? 21 : 42, { size, timeLimitMs: 60000 });
+      expect(state.size).toBe(size);
+      expect(countSolutions(state.initial, size, 2)).toBe(1);
+    }
   });
 });

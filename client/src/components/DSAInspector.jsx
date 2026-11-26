@@ -1,6 +1,6 @@
 // client/src/components/DSAInspector.jsx — Interactive Game Engine & DSA Concept Inspector
 // Explains the data structures, how they work during gameplay, and complexity (no interview questions)
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from './AppIcon.jsx';
 import TicTacToeView from '../games/TicTacToeView.jsx';
 import ConnectFourView from '../games/ConnectFourView.jsx';
@@ -24,22 +24,22 @@ const LAB_VIEWS = {
 const GAME_DSA_GUIDE = {
   'tic-tac-toe': {
     name: 'Tic-Tac-Toe',
-    primaryDSA: '1D Flattened Array / Bitboard (9 cells)',
-    algorithm: 'Minimax with Alpha-Beta Pruning + Precomputed 8-Line Win Check',
-    timeComplexity: 'Move Placement: O(1) | Win Check: O(1) (8 lines) | AI Minimax: O(b^d) ≤ 9! pruned to <3,000 states',
-    spaceComplexity: 'O(1) auxiliary space (9 cells) + O(d) recursion stack depth ≤ 9',
+    primaryDSA: '2D 3×3 Array + Dual Stacks (undoStack / redoStack)',
+    algorithm: 'Plain Minimax (no alpha-beta) + 8-Line Win Check',
+    timeComplexity: 'Move: O(1) | Win Check: O(8) | Undo/Redo: O(1) | Bot Minimax: O(9!) worst case',
+    spaceComplexity: 'O(1) board (9 cells) + O(m) stack space for m moves',
     concepts: [
-      '1D Contiguous Array Representation (Index = Row × 3 + Col)',
-      'Precomputed Lookup Tables for Instant Win Detection',
-      'Minimax Decision Tree for Unbeatable Bot Intelligence',
+      '2D Array Board (board[row][col])',
+      'LIFO Stacks for Undo and Redo History',
+      'Plain Minimax Decision Tree',
     ],
     howItWorks: [
-      'Grid in Memory: Instead of a nested 2D array, the 3×3 board is stored as a single 9-element 1D array. Tapping row r, col c maps directly to index (r × 3 + c) in O(1) time with optimal CPU cache alignment.',
-      'Instant Win Verification: When a player marks a cell, the engine checks 8 pre-calculated winning triplets (3 rows, 3 columns, 2 diagonals) in O(1) time without looping.',
-      'AI Tree Search: The RoboRival bot evaluates a game tree of future states using Minimax with Alpha-Beta pruning, discarding inferior moves instantly to play an optimal game with zero lag.',
+      'Board Representation: The 3×3 board is a nested 2D array; a move at (row, col) writes directly to board[row][col] in O(1).',
+      'Reversible History: Every move is pushed onto undoStack. Undo pops it and pushes it onto redoStack; redo pops it back and restores the winning player when the restored board is a win.',
+      'Bot Search: Hard difficulty runs plain minimax over future boards, scoring faster wins above slower ones. There is no alpha-beta pruning or bitboard.',
     ],
     whyChosen:
-      'A 1D array eliminates nested pointer indirection and guarantees O(1) memory access, while precomputed win triplets avoid redundant board scans on every turn.',
+      'A 2D array matches the board coordinates directly, and two stacks make undo/redo O(1) without rebuilding the game tree.',
   },
   'connect-four': {
     name: 'Connect Four',
@@ -60,100 +60,100 @@ const GAME_DSA_GUIDE = {
     whyChosen:
       'Stacks naturally mirror the physical gravity of Connect Four. Discs settle at the lowest slot in O(1), and localized raycasting avoids re-scanning the entire 42-cell board on each move.',
   },
-  'memory': {
+  memory: {
     name: 'Memory Card Flip',
-    primaryDSA: 'Array Permutation + Transient Selection Buffer (Size 2) + Card State Bitmask',
-    algorithm: 'Fisher-Yates O(n) In-Place Random Shuffle + Self-Healing Transition Lock',
-    timeComplexity: 'Shuffle: O(n) | Card Flip: O(1) | Pair Comparison: O(1) | Match Resolution: O(1)',
-    spaceComplexity: 'O(n) auxiliary space for card objects (icon, flipped, matched flags)',
+    primaryDSA: 'Fisher–Yates Shuffle + HashMaps (cardMap, streakMap) + Bot LRU Cache (HashMap + DoublyLinkedList)',
+    algorithm: 'Fisher–Yates O(n) Shuffle + O(1) HashMap Lookups + LRU Eviction',
+    timeComplexity: 'Shuffle: O(n) | Flip / Streak Lookup: O(1) | Bot Memory Lookup: O(1)',
+    spaceComplexity: 'O(n) for card objects, HashMap entries, and the bot cache',
     concepts: [
-      'Fisher-Yates Algorithm for Unbiased Random Card Shuffling',
-      'Transient 2-Card Selection Buffer',
-      'State-Machine Lock to Prevent Fast-Clicking Glitches',
+      'Fisher–Yates Unbiased Shuffle',
+      'HashMap for Card State and Per-Player Streaks',
+      'LRU Cache (HashMap + DoublyLinkedList) for Bot Memory',
     ],
     howItWorks: [
-      'Unbiased Card Shuffle: At match start, card pairs are shuffled using the Fisher-Yates algorithm. It walks backwards from the last index, swapping each card with a random prior index in O(n) time, ensuring every permutation is equally likely.',
-      'Transient Selection Buffer: Clicking card 1 stores its index in a temporary buffer of size 2. Clicking card 2 compares their icon IDs in O(1) time.',
-      'Self-Healing State Lock: If the two cards match, their matched flags become true and the player scores. If they mismatch, a lock prevents clicks during the preview and self-heals on the next interaction to prevent game freezes.',
+      'Deck Shuffle: core/random.js walks the deck backwards with Fisher–Yates so every permutation is equally likely before cards are indexed.',
+      'State Lookup: cardMap stores each card’s face/flipped/matched flags and streakMap stores each player’s streak; both are HashMaps with O(1) access.',
+      'Bot Recall: the bot keeps an LRU cache of seen faces (HashMap for O(1) lookup, DoublyLinkedList for recency) and a lock defers the next turn until a mismatch preview resolves.',
     ],
     whyChosen:
-      'Fisher-Yates provides mathematical uniformity without bias, while a size-2 selection buffer handles pair resolution cleanly with minimal memory overhead.',
+      'Fisher–Yates gives an unbiased deck, HashMaps keep lookups O(1), and the LRU cache models a bot that forgets older cards first.',
   },
-  'minesweeper': {
+  minesweeper: {
     name: 'Minesweeper Race',
-    primaryDSA: '2D Adjacency Matrix + FIFO Queue (CustomQueue) for Breadth-First Search (BFS)',
-    algorithm: 'Iterative BFS Flood Fill + 8-Neighbor Moore Convolution + First-Click Safe Guarantee',
-    timeComplexity: 'BFS Cascade Reveal: O(V + E) where V = R × C and E ≤ 8V | Neighbor Calculation: O(1) per tile',
-    spaceComplexity: 'O(V) FIFO queue capacity in worst-case cascade reveal + O(R × C) grid memory',
+    primaryDSA: '2D Grid + FIFO Queue (BFS flood fill)',
+    algorithm: 'Reserved safeCenter + 8-Neighbor Safe Zone + BFS Pre-Reveal in create()',
+    timeComplexity: 'BFS Cascade: O(V + E), E ≤ 8V | Neighbor Counts: O(1) per tile',
+    spaceComplexity: 'O(R × C) grid + O(V) queue in the worst-case cascade',
     concepts: [
-      'FIFO Queue (First-In-First-Out) for Level-Order Wave Expansion',
-      'Breadth-First Search (BFS) Flood Fill',
-      '8-Neighbor Moore Convolution for Surrounding Mine Counts',
+      'FIFO Queue for Level-Order BFS Expansion',
+      'Pre-Reserved Safe Opening Zone',
+      '8-Neighbor Counts and Iterative Flood Fill',
     ],
     howItWorks: [
-      'First-Click Safe Guarantee: On the player\'s first click, if the tile is a mine, the engine relocates it to an open corner and recomputes neighbor counts in O(M) time so you never lose on turn one.',
-      'Iterative BFS Flood Fill: Clicking a blank cell (0 neighboring mines) pushes it into a FIFO Queue. The engine dequeues tiles one by one, reveals them, and enqueues their unrevealed safe neighbors in concentric waves.',
-      'Queue vs Recursion Safety: Using an explicit FIFO Queue prevents "Maximum call stack size exceeded" browser crashes that happen with deep recursive flood fill on large grids.',
+      'Safe Opening Before Mines: create() reserves safeCenter and all 8 of its neighbors before placing mines, so the opening is guaranteed clear without relocating anything on first click.',
+      'Pre-Revealed Start: create() runs BFS from safeCenter with a FIFO Queue and reveals the zero-clue cascade immediately, giving both players an identical starting board.',
+      'Iterative Expansion: Later safe reveals reuse the same Queue, avoiding recursive stack overflow on large cascades.',
     ],
     whyChosen:
-      'An iterative FIFO Queue ensures smooth, non-blocking cascade reveals across the board without stack overflow risk, exploring safe tiles in linear O(V + E) time.',
+      'Reserving the safe zone up front makes seeded races fair, and an explicit FIFO Queue keeps flood fills iterative and linear-time.',
   },
   '2048': {
     name: '2048 Sliding Puzzle',
-    primaryDSA: '4×4 2D Matrix Grid + Dynamic Sliding Vectors',
-    algorithm: 'Two-Pointer In-Place Array Compaction & Single-Pass Adjacent Tile Merging',
-    timeComplexity: 'Slide & Merge Move: O(N²) = O(16) = O(1) | Spawn Random Tile: O(empty cells) ≤ 16',
-    spaceComplexity: 'O(1) auxiliary space (fixed 4×4 board)',
+    primaryDSA: '4×4 2D Grid + Stack (undoStack, max 3 snapshots with RNG state)',
+    algorithm: 'Row-Copy Compaction + Single-Pass Adjacent Merge + Matrix Rotation',
+    timeComplexity: 'Slide & Merge: O(16) = O(1) | Spawn Tile: O(empty cells) ≤ 16 | Undo: O(1)',
+    spaceComplexity: 'O(1) board + O(3) snapshot frames',
     concepts: [
-      'Two-Pointer Technique for In-Place Array Compaction',
-      'Single-Pass Merge Rule (No Tile Merges Twice in One Swipe)',
-      'Matrix Rotation for 4-Directional Movement Reuse',
+      'Filter-and-Compact Row Copies',
+      'Single-Pass Merge Rule (No Double Merges)',
+      'LIFO Stack for Limited Undo with PRNG State',
     ],
     howItWorks: [
-      'Two-Pointer Compaction: When swiping left, a read pointer skips zeroes while a write pointer packs nonzero tiles into the leftmost slots in a single O(N) pass per row.',
-      'Single-Pass Merge Rule: If two adjacent compacted tiles share the same value (e.g. [4, 4]), they merge into 8. The write pointer advances past the merged tile so it cannot merge again in the same turn.',
-      'Direction Mapping: Rather than writing 4 separate sliding algorithms, columns and rows are rotated, processed through the core left-slide compaction, and rotated back with zero code duplication.',
+      'Row Compaction: each row is filtered into a new array of non-null tiles, compacted to the left in a single pass, then merged pairwise before being written back to the 4×4 grid.',
+      'Direction Mapping: up/right/down are rotations of the grid through the same left-slide routine, rotated back afterward so one implementation serves all four directions.',
+      'Undo Snapshots: before a valid move the engine pushes grid values, score, phase, winner and RNG state onto undoStack (capped at 3); undo pops the newest snapshot and restores it.',
     ],
     whyChosen:
-      'The two-pointer technique compacts and merges tiles in a single pass of length N, running in O(1) time for the 4×4 board without temporary array allocations.',
+      'Copy-based compaction keeps each move simple and bounded at 16 cells, while a small stack of snapshots makes undo reversible without replaying the RNG.',
   },
   'speed-sudoku': {
     name: 'Speed Sudoku',
-    primaryDSA: 'Compact 4×4 / 6×6 2D Matrix + Bitmask Integer Sets',
-    algorithm: 'Constraint Satisfaction Backtracking + Bitwise Conflict Detection',
-    timeComplexity: 'Cell Conflict Check: O(1) bitwise lookup | DFS Backtracking: O(b^m)',
-    spaceComplexity: 'O(N²) board cells + O(N) row/column/box bitmask registers',
+    primaryDSA: 'HashMap[] (rowHash, colHash, boxHash) + conflicts Set',
+    algorithm: 'Recursive Backtracking with limitSolutions = 2 Uniqueness Check',
+    timeComplexity: 'Move: O(1) HashMap lookup | Backtracking: O(b^m) bounded by grid size',
+    spaceComplexity: 'O(N²) board + O(N) HashMap entries per region',
     concepts: [
-      'Integer Bitmasks for O(1) Digit Uniqueness Checking',
-      'Constraint Satisfaction Problem (CSP) Invariant Checks',
-      'Real-Time Conflict Highlighting Without Full Board Scans',
+      'HashMaps for Row, Column, and Box Counts',
+      'conflicts Set for O(1) Duplicate Highlighting',
+      'Recursive Backtracking with Two-Solution Generation Check',
     ],
     howItWorks: [
-      'Bitmask Uniqueness Check: Each row, column, and subgrid maintains a bit field where bit k represents whether digit k is present. Testing if a digit already exists evaluates (mask & (1 << digit)) in a single CPU instruction.',
-      'Instant Conflict Detection: Because validation runs in O(1) time via bitwise operators rather than scanning all 36 cells with nested loops, the game delivers silky 60 FPS speed solving.',
-      'Subgrid Coordinate Mapping: Determining which sub-box a cell belongs to uses integer division Math.floor(r / boxRows) * boxCols + Math.floor(c / boxCols) in O(1) time.',
+      'Generation: create() fills the 4×4 or 6×6 grid with randomized recursive backtracking, then removes clues only while a second-solution check (limitSolutions = 2) still finds exactly one solution.',
+      'Instant Conflicts: rowHash, colHash, and boxHash count each digit per region in O(1); updateConflicts puts every cell whose count exceeds one into the conflicts Set.',
+      'Subgrid Mapping: Math.floor(r / boxRows) * boxCols + Math.floor(c / boxCols) finds the box HashMap index in O(1).',
     ],
     whyChosen:
-      'Bitmask integer registers reduce row, column, and box validation to instantaneous bitwise AND operations, giving zero input latency during high-speed puzzle solving.',
+      'HashMaps and a conflict Set give O(1) feedback without bitmasks or constraint propagation, and the two-solution check keeps every timed puzzle uniquely solvable.',
   },
-  'sudoku': {
+  sudoku: {
     name: 'Sudoku (9×9 Classic)',
-    primaryDSA: '9×9 2D Board + Row, Column, and 3×3 Box Bitmasks',
-    algorithm: 'Constraint Satisfaction Problem (CSP) + Recursive DFS Backtracking with Constraint Propagation',
-    timeComplexity: 'Move Placement: O(1) | Bitwise Validation: O(1) | Full Solver: Worst-case O(9^m), pruned to <5ms',
-    spaceComplexity: 'O(81) = O(1) fixed space + O(m) recursion stack depth ≤ 81',
+    primaryDSA: 'HashMap[] (rowHash, colHash, boxHash) + conflicts Set',
+    algorithm: 'Recursive Backtracking with limitSolutions = 2 Uniqueness Check',
+    timeComplexity: 'Move: O(1) HashMap lookup | Generator: O(9^m) worst case, bounded by clue count',
+    spaceComplexity: 'O(81) board + O(81) HashMap entries across 27 regions',
     concepts: [
-      '9-Bit Binary Registers (Bits 1–9 represent digits 1–9)',
-      'Depth-First Search (DFS) with Constraint Propagation',
-      'Exact Cover Problem Modeling',
+      '27 HashMaps for Rows, Columns, and 3×3 Boxes',
+      'conflicts Set for O(1) Duplicate Highlighting',
+      'Recursive Backtracking with Two-Solution Generation Check',
     ],
     howItWorks: [
-      'Region Constraint Registers: The 81-cell board is governed by 27 regions (9 rows, 9 columns, 9 boxes). Each region is tracked by a 9-bit integer register.',
-      'O(1) Digit Validation: Entering a digit sets its corresponding bit. Checking for duplicates takes a single bitwise operation, giving instant feedback when a number conflicts.',
-      'Constraint Propagation Solver: When generating puzzles, the engine uses depth-first backtracking with constraint propagation to eliminate invalid choices upfront, ensuring every puzzle has a guaranteed unique solution.',
+      'Generation: solveBacktrack fills a seeded grid recursively; clue removal retries with limitSolutions = 2 so the published puzzle has exactly one solution.',
+      'Instant Conflicts: rowHash, colHash, and boxHash track digit counts per region; any count above one puts that cell into the conflicts Set.',
+      'Move Validation: placing or erasing a digit updates the three HashMaps in O(1), so highlighting never rescans the whole board.',
     ],
     whyChosen:
-      'Bitmask registers allow 27 regional constraints to be validated simultaneously with bitwise logic, making move placement O(1) and puzzle solving ultra-fast.',
+      'HashMaps keep the 27 constraints explicit and O(1) to check; uniqueness is enforced by bounded backtracking rather than bitmasks or constraint propagation.',
   },
 };
 
@@ -177,12 +177,15 @@ export default function DSAInspector({ engine, state, gameTitle, gameId }) {
 
   const labGameId = GAME_REGISTRY.find((game) => game.engine === lab.engine)?.id;
   const LabView = LAB_VIEWS[labGameId] || TicTacToeView;
-  const handleLabAction = (action) => {
-    if (!lab.state) return;
-    const result = lab.engine.apply(lab.state, action);
-    const nextState = (result && result.state) ? result.state : result;
-    if (nextState) setLab({ engine: lab.engine, state: { ...nextState } });
-  };
+  // Stable identity keeps MemoryView's mismatch timer from resetting on parent renders.
+  const handleLabAction = useCallback((action) => {
+    setLab((prev) => {
+      if (!prev.state) return prev;
+      const result = prev.engine.apply(prev.state, action);
+      const nextState = (result && result.state) ? result.state : result;
+      return nextState ? { engine: prev.engine, state: { ...nextState } } : prev;
+    });
+  }, []);
 
   // Metrics from engine
   const metrics = open && engine.inspect ? engine.inspect(state) : null;
@@ -291,7 +294,7 @@ export default function DSAInspector({ engine, state, gameTitle, gameId }) {
           {activeTab === 'live' && (
             <div>
               <p className="text-xs text-muted mb-3">
-                Active game runtime state inspected directly from the JavaScript/Java DSA engine:
+                Active game runtime state inspected directly from the JavaScript DSA engine:
               </p>
               {metrics ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

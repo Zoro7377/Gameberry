@@ -65,6 +65,27 @@ describe('Engines honour startingPlayer and timeout', () => {
     expect(status.phase).toBe('dnf');
     expect(status.winner).toBe('opponent');
   });
+
+  it('keeps the winning player active when a winning move is redone', () => {
+    const moves = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]];
+    let state = ticTacToe.create(1);
+    for (const [row, col] of moves) {
+      const result = ticTacToe.apply(state, { type: 'move', row, col });
+      state = result.state || result;
+    }
+    expect(ticTacToe.status(state).phase).toBe('won');
+
+    const undone = ticTacToe.apply(state, { type: 'undo' });
+    state = undone.state || undone;
+    expect(ticTacToe.status(state).phase).toBe('playing');
+
+    const redone = ticTacToe.apply(state, { type: 'redo' });
+    state = redone.state || redone;
+    const status = ticTacToe.status(state);
+    expect(status.phase).toBe('won');
+    expect(status.winner).toBe(0);
+    expect(status.currentPlayer).toBe(status.winner);
+  });
 });
 
 describe('Personal best registry keys', () => {

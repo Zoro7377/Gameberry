@@ -87,23 +87,31 @@ function maxTileInfo(grid) {
   return { value, row, col };
 }
 
-function monotonicity(grid) {
-  let score = 0;
+// Penalty for the best orientation of each line: monotonic rows or columns score 0.
+export function monotonicity(grid) {
+  let rowPenalty = 0;
+  let colPenalty = 0;
   for (let r = 0; r < grid.length; r++) {
+    let inc = 0;
+    let dec = 0;
     for (let c = 0; c < grid.length - 1; c++) {
-      const a = Math.log2(grid[r][c] || 2);
-      const b = Math.log2(grid[r][c + 1] || 2);
-      score += a - b;
+      const diff = Math.log2(grid[r][c] || 2) - Math.log2(grid[r][c + 1] || 2);
+      if (diff > 0) inc += diff;
+      else dec -= diff;
     }
+    rowPenalty += Math.min(inc, dec);
   }
   for (let c = 0; c < grid.length; c++) {
+    let inc = 0;
+    let dec = 0;
     for (let r = 0; r < grid.length - 1; r++) {
-      const a = Math.log2(grid[r][c] || 2);
-      const b = Math.log2(grid[r + 1][c] || 2);
-      score += a - b;
+      const diff = Math.log2(grid[r][c] || 2) - Math.log2(grid[r + 1][c] || 2);
+      if (diff > 0) inc += diff;
+      else dec -= diff;
     }
+    colPenalty += Math.min(inc, dec);
   }
-  return Math.abs(score);
+  return Math.min(rowPenalty, colPenalty);
 }
 
 function smoothness(grid) {

@@ -13,7 +13,6 @@ export const TABLE_COPY = {
     ],
     shortcuts: [
       { key: '1 – 9', desc: 'Mark square' },
-      { key: 'R', desc: 'Reset board' },
     ],
   },
   'connect-four': {
@@ -27,21 +26,19 @@ export const TABLE_COPY = {
     ],
     shortcuts: [
       { key: '1 – 7', desc: 'Drop in column' },
-      { key: 'Z', desc: 'Undo move' },
     ],
   },
   memory: {
     title: 'Card Flip Match',
     category: 'Visual Memory',
-    tagline: 'Turn over matching lime-green retro emblems in as few flips as possible.',
+    tagline: 'Match lime-green retro emblems and clear the deck faster than your best time.',
     rules: [
       { heading: 'CLEAR DECK', copy: 'Flip two cards per turn. Matching emblems lock face-up.', stamp: '2×' },
-      { heading: 'FEWEST TURNS', copy: 'Remember card positions to beat your lowest move record.', stamp: 'MIN' },
+      { heading: 'FASTEST CLEAR', copy: 'Remember card positions and clear the deck faster than your best time.', stamp: 'TIME' },
       { heading: 'STREAK BONUS', copy: 'Back-to-back pairs build a streak multiplier on the board.', stamp: '2X' },
     ],
     shortcuts: [
       { key: 'Click', desc: 'Flip card' },
-      { key: 'R', desc: 'Reshuffle deck' },
     ],
   },
   minesweeper: {
@@ -65,11 +62,11 @@ export const TABLE_COPY = {
     rules: [
       { heading: 'MERGE TO 2048', copy: 'Equal numbers collide and double. Build a 2048 tile to win.', stamp: '2048' },
       { heading: 'GRID LOCKED', copy: 'When all 16 spaces fill with no adjacent pairs left, the run ends.', stamp: 'FULL' },
-      { heading: 'SINGLE UNDO', copy: 'Press Z or click Undo to step back one slide if trapped.', stamp: 'UNDO' },
+      { heading: 'UNDO STACK', copy: 'Press Z or click Undo to roll back the last slide (up to 3 snapshots).', stamp: 'UNDO' },
     ],
     shortcuts: [
       { key: 'Arrows / WASD', desc: 'Slide tray' },
-      { key: 'Z', desc: 'Undo last move' },
+      { key: 'Z', desc: 'Undo slide' },
     ],
   },
   sudoku: {
@@ -78,13 +75,12 @@ export const TABLE_COPY = {
     tagline: 'Deductive number placement across classic 9×9 grids.',
     rules: [
       { heading: 'SOLVE GRID', copy: 'Place each digit once per row, column, and shaded region.', stamp: '1-9' },
-      { heading: 'STRIKE LIMIT', copy: 'Three wrong digits end the puzzle. Use Notes when uncertain.', stamp: 'xCircle' },
-      { heading: 'PENCIL MARKS', copy: 'Press N to jot small candidate numbers inside empty squares.', stamp: '2 4 7' },
+      { heading: 'INSTANT CONFLICTS', copy: 'HashMaps flag duplicate digits in O(1); conflicting cells highlight immediately.', stamp: '2 4 7' },
     ],
     shortcuts: [
       { key: 'Arrows', desc: 'Move selection' },
       { key: '1 – 9', desc: 'Enter digit' },
-      { key: 'N', desc: 'Pencil Notes' },
+      { key: '0 / Delete', desc: 'Erase cell' },
     ],
   },
   'speed-sudoku': {
@@ -98,8 +94,8 @@ export const TABLE_COPY = {
     ],
     shortcuts: [
       { key: 'Arrows', desc: 'Move selection' },
-      { key: '1 – 9', desc: 'Enter digit' },
-      { key: '0', desc: 'Erase cell' },
+      { key: '1 – 4 / 1 – 6', desc: 'Enter digit' },
+      { key: '0 / Delete', desc: 'Erase cell' },
     ],
   },
 };

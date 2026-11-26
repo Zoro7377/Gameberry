@@ -1,12 +1,22 @@
 // Gameberry — Connect Four column-stack board.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Icon } from '../components/AppIcon.jsx';
 
-export default function ConnectFourView({ state, onAction, disabled = false }) {
+export default function ConnectFourView({ state, onAction, disabled = false, keyboardEnabled = true }) {
   const { grid, columns, currentPlayer, phase, winCells } = state;
   const [hoverCol, setHoverCol] = useState(null);
   const isP1 = currentPlayer === 0;
   const isWinCell = (r, c) => Boolean(winCells?.some(([wr, wc]) => wr === r && wc === c));
+
+  useEffect(() => {
+    if (disabled || keyboardEnabled === false) return undefined;
+    function handleKeyDown(e) {
+      if (phase !== 'playing' || !/^[1-7]$/.test(e.key)) return;
+      onAction({ type: 'drop', col: Number(e.key) - 1 });
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [disabled, keyboardEnabled, phase, onAction]);
 
   return (
     <div className="flex flex-col items-center gap-4 w-full">
