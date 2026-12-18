@@ -1,6 +1,6 @@
 # Gameberry — Project Structure & Architecture Reference
 
-Last verified against the source tree: 2026-11-26.
+Last verified against the source tree: 2026-12-18.
 
 This document maps the real codebase: what exists, where it lives, how the pieces talk to each other, and where to change things. It is written for both new developers and AI coding agents. The UI is branded **Gameberry**, while package/backend names remain Gameberry/RivalryArena for compatibility.
 
@@ -25,9 +25,10 @@ This document maps the real codebase: what exists, where it lives, how the piece
 
 **Gameberry** is a browser-based 1v1/solo game lounge whose games demonstrate classic data structures and algorithms: stacks, queues, hash maps, heaps, linked lists, backtracking, minimax, and BFS. It supports:
 
-- 4 versus games (Tic-Tac-Toe, Connect Four, Memory Card Flip, Minesweeper Race) against **either a local second player or the computer**. There is no client online-room mode.
-- 3 solo games (2048, Sudoku 9×9, Speed Sudoku 4×4/6×6).
-- Best-of-N series orchestration, 7-day rivalry titles for local human-vs-human play, match history, personal bests, a DSA Inspector with an isolated **Try the Logic** lab, and a responsive dark-hardware UI.
+- 4 versus games (Tic-Tac-Toe, Connect Four, Memory Card Flip, Minesweeper Race) supporting **local human-vs-human play or a computer opponent**. Minesweeper Race's local human mode is pass-and-play: both players clear the same seeded board in two timed legs with a handover screen between turns.
+- The remaining 3 games (2048 Classic, Sudoku 9×9, Speed Sudoku 4×4/6×6) are solo experiences.
+- Best-of-N series orchestration, 7-day rivalry titles for local human-vs-human play, match history, personal bests, a DSA Inspector (an educational/inspection panel with an isolated **Try the Logic** lab, not a general-purpose live algorithm debugger), and a responsive dark-hardware UI.
+- Online multiplayer is not available through the current frontend; there is no client Socket.IO layer.
 
 **Stack**
 
@@ -36,7 +37,7 @@ This document maps the real codebase: what exists, where it lives, how the piece
 | Frontend | React 18, React Router 6, Framer Motion, Vite 6, Tailwind CSS 3, PostCSS/autoprefixer, Lucide icons |
 | Client state | React component state + `localStorage` + REST via `client/src/net/api.js`; no client Socket.IO |
 | Active backend | Java 17, Spring Boot 3.2.5, Spring Web, Spring Data MongoDB, Spring WebSocket (backend-only socket support) |
-| Legacy/optional backend | Node.js + Express 4 + Socket.IO 4 + Mongoose 8 (backend-only socket support) |
+| Alternative backend | Node.js + Express 4 + Socket.IO 4 + Mongoose 8 (backend-only socket support) |
 | Database | MongoDB (local by default), with in-memory fallbacks |
 | Tests | Vitest 2 (74 JS tests), JUnit 5 (5 Java tests) |
 
@@ -101,7 +102,7 @@ Gameberry/
 │     ├─ styles/                dark hardware skins and animations
 │     └─ pages/                 route-level pages
 │
-├─ server/                      Node/Express backend (optional/legacy)
+├─ server/                      Node/Express backend (alternative)
 │  ├─ index.js                  Express + backend Socket.IO entry
 │  ├─ config.js                 env config
 │  ├─ middleware/auth.js        JWT middleware
@@ -111,7 +112,7 @@ Gameberry/
 │  ├─ sockets/index.js          backend-only room relay
 │  └─ scripts/seed.js           demo data seeder
 │
-└─ server-java/                 Active Spring Boot backend
+└─ server-java/                 Default Spring Boot backend
    ├─ pom.xml
    ├─ mvnw.cmd                  Maven wrapper; use this instead of system mvn
    └─ src/
@@ -164,7 +165,7 @@ Gameberry/
 
 **`README.md`** — Current quick start, local-only product notes, DSA matrix, seven-game list, title rules, and demo script. **Edit when** user-facing behavior or setup changes.
 
-**`PROJECT_PLAN.md`** — Original architecture/roadmap, including the Snake design. It is planning material, not a description of the current tree. **Edit only** when revisiting the roadmap.
+**`PROJECT_PLAN.md`** — Product plan, DSA matrix, seven-game catalog, series/title rules, and implementation status; Snake Arena appears only as planned/not implemented. **Edit when** plan or status changes.
 
 **`run-all.bat`** — Windows helper that optionally sets `JAVA_HOME` and calls `npm run dev`.
 
@@ -403,71 +404,70 @@ Tailwind v3 utility classes are used throughout JSX, with dark hardware skins in
 
 ### Which backend is active?
 
-- `npm run dev` → Vite + **Java Spring Boot** (`server-java`) on port 3001.
-- `npm run dev:node` / `dev:server` / `npm start` → **Node/Express** (`server`) on port 3001.
-- `server/` remains a legacy/alternative implementation and shares client DSA/registry modules, but the running application uses Java.
-- They cannot run simultaneously on the same port. Their document shapes/collection names and auth details differ.
+- `npm run dev` → Vite + **Java 17 / Spring Boot 3.2.5** (`server-java`) on port 3001. This is the default backend selected by the project's dev script.
+- `npm run dev:node` (alias `dev:server`) / `npm start` → **Node.js / Express** (`server`) on port 3001. It remains a runnable alternative implementation, not removed; the client normalizes shape differences (`id`/`guest` vs `_id`/`isGuest`).
+- Both expose REST endpoints under `/api/*` and cannot run simultaneously on port 3001. They use different Spring/Mongoose document schemas, collection names, and auth checks, so their persisted data is not interchangeable.
+- Neither backend's Socket.IO / WebSocket handlers are connected to the current React frontend (there is no client Socket.IO layer).
 
-### Java backend (active)
+### Java backend (default)
 
-- REST controllers under `/api/*`.
-- `DataStoreService` chooses Mongo or Java DSA-backed memory at request time.
-- Auth: BCrypt and custom HS256 JWT with 30-day expiry.
-- Socket handlers exist but are not connected by the SPA.
-- Startup pings Mongo and falls back to memory on failure.
+- REST controllers under `/api/*` for auth, users, matches, titles, leaderboards, health, and Socket.IO polling/WebSocket endpoints.
+- `DataStoreService` uses Mongo repositories when the startup ping succeeds (`mongoConnected`) and falls back to Java DSA-backed in-memory structures per operation on failure/offline.
+- Auth: BCrypt via `spring-security-crypto` and a custom HS256 JWT in `JwtUtil` (30-day expiry, hardcoded secret). Only `GET /api/auth/me` validates the JWT; other controllers accept requests without token validation.
+- Socket handlers exist (`GameSocketHandler`, `RoomRegistry`, polling controller) but the SPA never connects.
 
-### Node backend (optional)
+### Node backend (alternative)
 
-- Express routers under `/api/*`, Mongoose models, JWT via `jsonwebtoken`, and a backend Socket.IO server.
-- Shares custom JS structures and `GAME_REGISTRY` with the client.
-- Falls back to offline behavior: health reports `mongoConnected`, auth returns ephemeral guests, many reads return empty lists.
-- Includes the only seeding script (`npm run seed`).
+- Express routers under `/api/*`, Mongoose models, JWT via `jsonwebtoken` (30-day expiry, `JWT_SECRET`), and a backend Socket.IO server.
+- Backend services import shared client DSA modules (`HashMap` in `seriesService.js`/`sockets/index.js`, `PriorityQueue` in `leaderboardService.js`); the socket handler imports `GAME_REGISTRY` but does not use it.
+- `auth` middleware validates JWTs on `GET /api/auth/me`, `POST /api/matches`, and `POST /api/leaderboards`; other routes are public.
+- Offline behavior: health reports `mongoConnected: false`, guest auth returns an ephemeral identity, register/login return 503, many reads return empty lists, and writes requiring Mongo are skipped.
+- Includes the only seed script (`npm run seed`).
 
 ---
 
 ## F. Database and Authentication
 
-**Database**
+**Persistence layers (separate, not interchangeable)**
 
-- MongoDB. Node default URI: `mongodb://localhost:27017/rivalry-arena` (`MONGO_URI` override).
-- Java URI in `application.properties` with `serverSelectionTimeoutMS=2000&connectTimeoutMS=2000`.
-- Collections differ by backend:
-  - Java `@Document`: `users`, `match_records`, `rivalry_titles`, `leaderboards`.
-  - Node Mongoose defaults: `users`, `matchrecords`, `rivalrytitles`, `leaderboards`.
-- When Mongo is unavailable:
-  - Java serves from in-memory `CustomHashMap`/`DoublyLinkedList`/`MinHeapPriorityQueue`; data is lost on restart.
-  - Node uses ephemeral guests and empty reads; writes requiring Mongo are skipped.
+- **MongoDB** is the primary persistent store when reachable. Node defaults to `mongodb://localhost:27017/rivalry-arena` (`MONGO_URI`); Java uses `spring.data.mongodb.uri` in `application.properties` with 2s timeouts.
+  - Java collections (`@Document`): `users`, `match_records`, `rivalry_titles`, `leaderboards`; app-generated string ids; `spring.data.mongodb.auto-index-creation=false`.
+  - Node collections (Mongoose defaults): `users`, `matchrecords`, `rivalrytitles`, `leaderboards`; ObjectId `_id`; schema indexes include unique `users.username`, unique `leaderboards {board, userId}`, and non-unique title indexes on `{winner, loser}` and `{expiresAt}`.
+  - Document shapes differ. Java `MatchRecord` stores `seriesId`, `format`, `titleMode`, `players[{id, username}]`, `winnerId`, `winnerName`, `loserId`, `loserName`, `seriesScore`, `rounds` (`gameId`, `winnerId`, `draw`, `durationMs`), `titleAwarded`, `createdAt`. Node `MatchRecord` stores `players[{userId, username}]`, `mode`, `format`, `games`, `finalScore`, `winner`, `titleMode`, `startedAt`, `completedAt`. Java titles use `winnerId`/`loserId`/`pairKey`, while Node titles use `winner`/`loser`. Java leaderboard entries have no unique `(board, userId)` index; Node enforces one entry per pair.
+- **Java in-memory fallback (not durable):** when Mongo is unavailable or a repository call fails, `DataStoreService` serves from `CustomHashMap` (users, titles, per-board leaderboard heaps), `DoublyLinkedList` (match records), and `MinHeapPriorityQueue` (top-10 leaderboards). Data is lost on restart. Leaderboard submissions also insert into the in-memory heap even when Mongo is connected, and title expiry is applied on in-memory title reads.
+- **Node offline behavior:** has no in-memory database equivalent; unavailable Mongo yields an ephemeral guest identity and empty/503 responses as noted in Section E.
+- **Browser `localStorage` (client-side state, not a MongoDB replacement):**
+  - `ra_token` (JWT), `ra_guest_device_token`, `ra_guest_name` (session/guest bootstrap), `ra_muted`, `ra_volume`, and `gameberry_emblem` (with legacy `tabletop3310_emblem` fallback) for UI/preferences.
+  - `ra_match_history_v1` records completed local matches (solo and 1v1) and is used by the Profile page for guests.
+  - `ra_personal_bests_v1` stores local per-game personal bests; there is no backend endpoint for personal bests.
+  - `ra_rivalry_titles_v1` stores local 7-day human-vs-human titles (max 10 non-expired; bots rejected). Local titles are separate from backend `RivalryTitle` records.
 
 **Authentication flow**
 
-1. On first load, the client checks `ra_token`; if present it calls `/auth/me`.
-2. Otherwise it creates/reuses `ra_guest_device_token` and calls `POST /auth/guest`.
-3. Registered users can log in/register from the Profile modal; the returned JWT is stored in `ra_token`.
-4. The client attaches `Authorization: Bearer <token>` to API calls.
-5. Logout clears `ra_token` and sets a local guest user object; it does not call the server.
+1. On load, the client checks `ra_token`; if present it calls `GET /api/auth/me` and signs in. An invalid/expired token is discarded.
+2. Otherwise it creates/reuses `ra_guest_device_token` and posts `/api/auth/guest` with `username`, `guestToken`, and `deviceToken`; the returned JWT is stored in `ra_token`.
+3. If the backend is unreachable, the client falls back to a local mock guest user with no token.
+4. Registered users register/login from the Profile modal; the JWT is stored in `ra_token`.
+5. `api.js` attaches `Authorization: Bearer <token>` to API requests. Logout clears `ra_token` and sets a local guest user object without calling the server.
 
-**Guest flow differences**
+**Guest identities**
 
-- Java and Node both accept `deviceToken`/`guestToken` and reuse device-bound guests.
-- Java adds `findUserByDeviceToken`; Node's guest route normalizes both token names.
+- Java `POST /api/auth/guest` accepts optional `deviceToken`/`guestToken` and optional `username`, reuses an existing user by `deviceToken`, otherwise creates a `guest_...` user with a generated or provided username (min 2 chars to use the provided one) and saves via `DataStoreService`.
+- Node `POST /api/auth/guest` requires `username` (min 2), uses `guestToken`/`deviceToken`, and reuses by `guestToken` via `User.findOrCreateGuest`; without Mongo it returns an ephemeral user object and JWT that is not persisted.
+- Both issue 30-day HS256 JWTs. Node uses `jsonwebtoken`; Java hand-implements token generation/validation.
 
 **Registered users**
 
-- Java: username + password (min 3 chars), BCrypt, `@JsonIgnore` on sensitive fields.
-- Node: username ≥ 2, password ≥ 4, bcrypt cost 10, Mongo required, sanitized response.
+- Java `POST /api/auth/register` requires non-empty username and password ≥ 3 chars, hashes with BCrypt, rejects duplicate usernames via lookup, and stores via `DataStoreService`. `POST /api/auth/login` verifies BCrypt.
+- Node `POST /api/auth/register` requires username ≥ 2 and password ≥ 4, requires Mongo, hashes with `bcryptjs` (cost 10), and returns 503 when Mongo is down. Duplicate usernames are rejected by the unique index/409 handling.
+- User response fields differ: Java user JSON exposes `id` and `guest` (`passwordHash`/`deviceToken` ignored); Node exposes `_id` and `isGuest`; the client's `AuthContext` normalizes both.
 
-**Authorization**
+**Authorization and persistence paths**
 
-- Only `GET /api/auth/me` and a few Node routes (`POST /matches`, `POST /leaderboards`) validate JWTs. Most Java reads/writes are unauthenticated.
-- Java stores the JWT secret in `JwtUtil.java`; Node uses `JWT_SECRET`.
-- Environment names in use: `PORT`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `TITLE_DURATION_DAYS`, `TITLE_CLEANUP_DAYS`, plus Vite `VITE_API_URL`. **`VITE_WS_URL` is unused.** No `.env` file is committed.
-
-**Title persistence**
-
-- The primary client path is localStorage (`rivalryStorage.js`) for local human-vs-human matches.
-- Bot matches force `titleMode` false in `Lobby.jsx` and `Match.jsx`.
-- `Match.jsx` posts a backward-compatible superset with both Java and Node field names so server title/match rules can consume it when configured.
-- Locally, a reversal removes the old reverse-pair title and mints a new one; server rules may mark server records `reclaimed`.
+- Node enforces JWT on `GET /api/auth/me`, `POST /api/matches`, and `POST /api/leaderboards` (`{board, time}` using the token's user). Java validates the JWT only on `GET /api/auth/me`; its other controllers accept requests without authentication (for example, Java leaderboard submission reads `userId`/`username` from the request body, and Java has no title cleanup endpoint while Node exposes `POST /api/titles/cleanup`).
+- Registered users' Profile page fetches `GET /api/titles/:id` and `GET /api/matches?userId=...`; guest profiles read local storage. Both backends trust the submitted series payload rather than replaying the games.
+- `Match.jsx` posts completed 1v1 series with both Java and Node field names; failures are logged and local history remains. Solo runs only update local history.
+- Environment names in use: Node `PORT`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `TITLE_DURATION_DAYS`, `TITLE_CLEANUP_DAYS`; client `VITE_API_URL`; Java database settings live in `application.properties` and the JWT secret is hardcoded in `JwtUtil.java`. No `.env` file is committed.
 
 ---
 
@@ -481,7 +481,7 @@ Tailwind v3 utility classes are used throughout JSX, with dark hardware skins in
 | Connect Four | `connect-four` | `connectFour.js` | `ConnectFourView.jsx` | `connectFourBot.js` | local 1v1 or bot, turn-based |
 | Memory Card Flip | `memory` | `memory.js` | `MemoryView.jsx` | `memoryBot.js` | local 1v1 or bot, turn-based |
 | Minesweeper Race | `minesweeper` | `minesweeper.js` | `MinesweeperView.jsx` | `minesweeperBot.js` | local pass-and-play or bot race |
-| 2048 | `2048` | `game2048.js` | `Game2048View.jsx` | `game2048Bot.js` | solo |
+| 2048 Classic | `2048` | `game2048.js` | `Game2048View.jsx` | `game2048Bot.js` | solo |
 | Sudoku 9×9 | `sudoku` | `sudoku.js` | `SudokuView.jsx` | `sudokuBot.js` | solo |
 | Speed Sudoku | `speed-sudoku` | `speedSudoku.js` | `SpeedSudokuView.jsx` | `sudokuBot.js` | solo |
 
@@ -493,22 +493,29 @@ Tailwind v3 utility classes are used throughout JSX, with dark hardware skins in
 - Local play: two human players share the device; Minesweeper uses two seeded legs with a handover shield. Bot races use a separate bot board and a local progress badge. There are no mirrored human boards or server-authoritative race adjudication in the SPA.
 - Backend-only online capability: server handlers still relay moves and race progress for external clients, but no current UI emits or listens for those events.
 
-**DSA map (actual)**
+**DSA map — frontend / gameplay (JavaScript)**
 
-| Concept | JS implementation | Used in |
+Custom client structures live in `client/src/dsa/structures.js`; engines expose their state/metrics through `inspect()` for the in-game DSA Inspector.
+
+| Concept | Implementation | Actual use |
 |---|---|---|
-| Stack | `dsa/structures.js` | Tic-Tac-Toe undo/redo, 2048 snapshots, Connect Four columns/bot |
-| Queue | `dsa/structures.js` | Series game queue, Minesweeper BFS/bot worklist |
-| Doubly linked list | `dsa/structures.js` | Memory bot LRU cache; Java in-memory match history |
-| HashMap | `dsa/structures.js` | Memory card states/streaks, Sudoku conflicts, Node rooms/presence/title cache |
-| Priority queue / heap | `dsa/structures.js` | Node leaderboard top-k; Java in-memory leaderboards |
-| 2D arrays | engines | All boards |
-| Fisher–Yates | `core/random.js` | Memory deck, Sudoku candidate order, mine placement |
-| Backtracking | `sudoku.js`, `speedSudoku.js` | Puzzle generation/solving |
-| Minimax + alpha-beta | `bots/ticTacToeBot.js`, `bots/connectFourBot.js` | Bot opponents |
-| BFS | `engines/minesweeper.js` | Flood-fill reveal |
+| Stack | `client/src/dsa/structures.js` | Tic-Tac-Toe `undoStack`/`redoStack`; 2048 snapshot `undoStack` (max 3, includes RNG state); Connect Four 7 column stacks; Connect Four bot clones columns as stacks for search |
+| Queue | `client/src/dsa/structures.js` | Minesweeper BFS flood-fill reveal; Minesweeper bot deduction worklist; client series game order (`core/series.js`) |
+| Doubly linked list | `client/src/dsa/structures.js` | Memory bot LRU cache (paired with `HashMap`) only |
+| HashMap | `client/src/dsa/structures.js` | Memory `cardMap`/`streakMap`; Sudoku 9×9 and Speed Sudoku row/column/box conflict counts; Memory bot LRU lookup |
+| Priority queue / heap | `client/src/dsa/structures.js` | No frontend gameplay use; the shared JS module is imported by the Node backend leaderboard service (backend-only) |
+| 2D arrays / grids | engine state | Board/grid state for Tic-Tac-Toe, Connect Four, Minesweeper, Sudoku 9×9, Speed Sudoku, and 2048; Memory stores its shuffled deck as a 1D array with HashMap card states |
+| Dynamic arrays + Fisher–Yates | `core/random.js` (`shuffle`), engines | Memory deck; Minesweeper mine coordinates; Sudoku/Speed Sudoku cell and candidate shuffles; client series game order; seeded `createRandom(seed)` |
+| Backtracking | `sudoku.js`, `speedSudoku.js` | Puzzle generation; Sudoku/Speed Sudoku uniqueness checks count solutions up to 2 |
+| BFS | `engines/minesweeper.js` (`Queue`) | Flood-fill reveal cascade |
+| Minimax / heuristics | `bots/connectFourBot.js`, `bots/ticTacToeBot.js`, `bots/game2048Bot.js`, `bots/minesweeperBot.js` | Connect Four alpha-beta (depth 2/4/6); Tic-Tac-Toe Hard plain minimax (no alpha-beta), Medium win/block heuristic, Easy random; 2048 heuristic one-ply, Hard two-ply lookahead (no expectimax); Minesweeper queue-based deductions with random fallback |
 
-Java duplicates: `CustomHashMap`, `CustomStack`, `CustomQueue`, `DoublyLinkedList`, and `MinHeapPriorityQueue` (used by the in-memory store and rooms; Stack/Queue are exercised only by tests).
+**DSA map — backend / storage (separate from gameplay)**
+
+- Node (`server/`) imports the JS structures from `client/src/dsa/structures.js`: `HashMap` in `seriesService.js` (active-title cache) and `sockets/index.js` (rooms, presence, soundboard cooldowns); `PriorityQueue` in `leaderboardService.js` (top-10 heap). These are backend storage/relay helpers; the socket handlers are not connected to the current frontend.
+- Java (`server-java/`) has independent implementations under `dsa/`: `CustomHashMap` in `DataStoreService` (in-memory users, titles, per-board leaderboard heaps) and `RoomRegistry` (rooms); `DoublyLinkedList` in `DataStoreService` (in-memory match records); `MinHeapPriorityQueue` in `DataStoreService` (in-memory top-10 leaderboards).
+- `CustomStack` and `CustomQueue` exist only as standalone Java DSA classes exercised by `DsaStructuresTest`; they are not used in gameplay or runtime storage.
+- Shared concepts (HashMap, doubly linked list, priority queue/min-heap, stack, queue) are implemented independently in JS and Java; Node reuses the client JS module, while Java has its own classes.
 
 **Adding or modifying a game**
 
@@ -518,7 +525,9 @@ To add a game, create the engine, view, optional bot, registry entry, `DSAInspec
 
 ## H. API and Communication Reference
 
-### REST endpoints — Java (active)
+The current React frontend does not establish Socket.IO or WebSocket connections. Backend socket handlers are therefore not part of the active frontend communication flow.
+
+### Active REST API — Java backend (`server-java`)
 
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
@@ -535,7 +544,7 @@ To add a game, create the engine, view, optional bot, registry entry, `DSAInspec
 | POST | `/api/leaderboards/{board}` | Submit `{userId, username, bestTime}` | No |
 | GET/POST | `/socket.io*` | Engine.IO polling handshake shim (backend-only) | — |
 
-### REST endpoints — Node
+### Alternative REST API — Node backend (`server`)
 
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
@@ -554,9 +563,9 @@ To add a game, create the engine, view, optional bot, registry entry, `DSAInspec
 | GET | `/api/leaderboards/{board}` | Top 10 | No |
 | POST | `/api/leaderboards` | Submit `{board, time}` | Bearer |
 
-### WebSocket events — backend capability only
+### Legacy / backend-only WebSocket functionality (not used by current frontend)
 
-**Current SPA emitters: none. Current SPA listeners: none.** The table documents what external/legacy Socket.IO clients can do against the backend handlers; Vite does not proxy `/socket.io`.
+**Current SPA emitters: none. Current SPA listeners: none.** The table documents what external/legacy Socket.IO clients can do against the backend handlers. Java registers WebSocket handlers at `/socket.io/`, `/socket.io`, and `/ws` (`WebSocketConfig`), plus an HTTP Engine.IO polling shim (`SocketIoPollingController`); Node attaches Socket.IO to its HTTP server. Vite proxies `/api` only and does not proxy `/socket.io`.
 
 | Event | Direction | Payload | Java handler | Node handler |
 |---|---|---|---|---|
@@ -577,14 +586,17 @@ To add a game, create the engine, view, optional bot, registry entry, `DSAInspec
 | `rematch-accept` | client → server | `{roomCode}` | Yes | Yes |
 | `rematch-offered` | server → client | `{from}` | Yes | Yes |
 | `rematch-start` | server → client | `{seed}` | Yes | Yes |
-| `player-disconnected` | server → client | `{userId}` | No (Java emits `opponent-disconnected` with `{roomCode,message}`) | Yes |
-| `error` | server → client | `{message}` | Yes | Yes |
+| `player-disconnected` | server → client | `{userId}` | No | Yes |
+| `opponent-disconnected` | server → client | `{roomCode, message}` | Yes (on connection close, also emits `room-closed`) | No |
+| `error` | server → client | `{message}` | Yes | No |
 
 ---
 
 ## I. Testing
 
 **Framework:** Vitest 2 (`npm test`, config in `vite.config.js`), plus JUnit 5 (`mvnw.cmd test` in `server-java/`).
+
+**Last verified:** 2026-12-18 by running `npm test -- --run` and `mvnw.cmd test`. Results: **74 JavaScript tests passed** (6 files, 0 failed) and **5 Java tests passed** (0 failed), **79 total** — matching the inventory below.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -596,7 +608,15 @@ To add a game, create the engine, view, optional bot, registry entry, `DSAInspec
 | `client/src/bots/__tests__/bots.test.js` | 9 | 2048 legal/heuristic moves + monotonicity, Memory LRU eviction, Connect Four hard win, Tic-Tac-Toe safety, Sudoku wrong-cell + 6×6 pacing |
 | `server-java/src/test/java/com/rivalryarena/dsa/DsaStructuresTest.java` | 5 | Java DoublyLinkedList, MinHeap, HashMap, Stack, Queue |
 
-Total JS tests: **74**. Java tests: **5**. There are no tests for React views/pages, REST controllers/routes, socket handlers, or Mongo-backed paths. `vite.config.js` also searches `server/**/*.test.js`, but no such files exist.
+Total JS tests: **74**. Java tests: **5**. `vite.config.js` searches `../client/src/**/*.test.js` and `../server/**/*.test.js`, but no `server/**/*.test.js` files exist.
+
+**Coverage boundaries (verified from test imports and suite files)**
+
+- **React views/pages/components:** not covered. No test imports `.jsx` files.
+- **REST controllers/routes/services (Java or Node):** not covered. The only Java test is `DsaStructuresTest`; no server-side endpoint or service tests exist.
+- **Socket handlers (Java or Node):** not covered.
+- **MongoDB-backed integration paths:** not covered. Tests exercise pure JS engine/bot/DSA/series/localStorage modules and standalone Java DSA classes; none connect to MongoDB or start either backend.
+- **Covered:** client DSA structures, all 7 engines via contract/determinism/`inspect`, gameplay and bot logic, series logic, local title/history/personal-best storage modules, and the 5 Java DSA structures.
 
 ---
 
@@ -604,10 +624,10 @@ Total JS tests: **74**. Java tests: **5**. There are no tests for React views/pa
 
 **Prerequisites**
 
-- Node.js 20+ (Vite 6).
-- JDK 17+ (`pom.xml` targets 17).
-- No system Maven is required: `server-java/mvnw.cmd` has its wrapper JAR. On Windows, `package.json` and `run-java.bat` invoke it through `cmd /c` so PowerShell argument parsing does not break it.
-- MongoDB is optional (in-memory fallback).
+- Node.js 20+ documented baseline; Vite 6.4.6 declares `^18.0.0 || ^20.0.0 || >=22.0.0`, and `package.json` declares no `engines` field. Tested with Node v25.9.0.
+- JDK 17+ (`pom.xml` targets 17; builds/tests succeeded with the installed JDK).
+- `server-java/mvnw.cmd` is included. The wrapper JAR is **not** checked into `.mvn/wrapper/` (only `maven-wrapper.properties` is present); the script first uses a cached Apache Maven 3.9.6 under `%USERPROFILE%\.m2\wrapper\dists\...` and otherwise attempts to launch the missing `maven-wrapper.jar`. On Windows, `package.json` and `run-java.bat` invoke commands through `cmd /c` so PowerShell argument parsing does not break them.
+- MongoDB is optional for the Java backend (startup ping falls back to in-memory DSA storage). The Node backend starts without MongoDB too, but only in its limited offline mode (ephemeral guests, 503/empty responses); persistence requires MongoDB.
 
 **Commands**
 
@@ -639,7 +659,7 @@ cd server-java && mvnw.cmd test    # Java DSA tests (Windows)
 
 ```mermaid
 flowchart TD
-  main[main.jsx] --> App[App.jsx]
+  main[main.jsx<br/>React frontend SPA] --> App[App.jsx]
   App --> Auth[net/AuthContext]
   App --> Sound[audio/SoundContext]
   App --> Nav[components/Nav]
@@ -672,6 +692,8 @@ flowchart TD
   Profile --> Art
   Profile --> Badge[components/Badge]
 
+  Auth --> API
+  Auth --> LS[(browser localStorage)]
   Registry --> Engines[engines/*]
   Registry --> Bots[bots/*]
   Engines --> DSA[dsa/structures]
@@ -680,15 +702,19 @@ flowchart TD
   Series --> DSA
   Series --> Random
 
-  API -->|/api| Java[Java backend]
-  API -->|/api| Node[Node backend]
+  Rivalry --> LS
+  History --> LS
+  Bests --> LS
+
+  API -->|/api| Java[Java backend<br/>default]
+  API -.->|/api| Node[Node backend<br/>alternative]
   Java --> JDSAs[server-java dsa]
   Node --> DSA
   Java --> Mongo[(MongoDB)]
   Node --> Mongo
 
-  Java -.-> JSOCK[backend socket handlers<br/>SPA does not connect]
-  Node -.-> NSOCK[backend Socket.IO relay<br/>SPA does not connect]
+  Java -.-> JSOCK[backend socket handlers<br/>no active frontend connection]
+  Node -.-> NSOCK[backend Socket.IO relay<br/>no active frontend connection]
 ```
 
 **Key execution flows**
@@ -732,7 +758,7 @@ flowchart TD
 Verified from source. Items marked **fixed** were real bugs and are kept as a regression record.
 
 1. **OPEN — Client online play was removed.** `client/src/net/socket.js`, the `socket.io-client` dependency, and the Vite `/socket.io` proxy are gone. The SPA has no socket emitters/listeners. Java/Node socket handlers remain for legacy/external clients only.
-2. **OPEN — No Snake game exists.** `PROJECT_PLAN.md` still describes Snake; the registry has 7 games. A decorative `snake` emblem id remains in `TableArt.jsx`, `tableCopy.js`, and `Profile.jsx`. `README.md` now correctly lists 7 games.
+2. **OPEN — No Snake game exists.** The registry has 7 games; `PROJECT_PLAN.md` and `README.md` describe the 7 implemented games and list Snake Arena only as planned/not implemented. A decorative `snake` emblem id remains in `TableArt.jsx`, `tableCopy.js`, and `Profile.jsx`.
 3. **OPEN — Hardcoded JWT secret** in Java `config/JwtUtil.java`, and CORS is fully open in both backends. Not production-safe.
 4. **OPEN — Leaderboards are unused by the client.** Both backends expose endpoints with different POST paths, but no UI calls them.
 5. **OPEN — Vercel deploys only the SPA.** `/api` calls need a separately hosted backend and `VITE_API_URL`. The SPA never requests `/socket.io`, so no WS environment variable is needed.
